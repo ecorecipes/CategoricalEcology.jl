@@ -1,0 +1,1016 @@
+#=
+Unified Catlab structured/decorated cospan layer for ecological spatial, reserve,
+disturbance, and stock-and-flow networks.
+
+All domain-specific constructors live in weak-dependency extensions (`ext/`) so that
+every Wave 1–3 base package remains strictly Catlab-free, GATlab-free, and ACSets-free.
+=#
+
+# ----------------------------------------------------------------------------
+# Catlab ACSet schemas for open spatial graphs and open stock-and-flow networks
+# ----------------------------------------------------------------------------
+
+"""
+    SchEcologicalGraph
+
+Catlab `FreeSchema` presentation for weighted ecological graphs (`Node`, `Edge`, `src`,
+`tgt`, `nname`, `ename`, `weight`).
+"""
+@present SchEcologicalGraph(FreeSchema) begin
+    Node::Ob
+    Edge::Ob
+    src::Hom(Edge, Node)
+    tgt::Hom(Edge, Node)
+
+    Name::AttrType
+    Weight::AttrType
+    nname::Attr(Node, Name)
+    ename::Attr(Edge, Name)
+    weight::Attr(Edge, Weight)
+end
+
+"""
+    EcologicalGraph
+
+Catlab `ACSet` representing a weighted directed ecological graph (resistor conductances,
+watershed drainage reaches, fire travel-time arcs, or reserve parcel adjacencies).
+"""
+@acset_type EcologicalGraph(SchEcologicalGraph, index=[:src, :tgt])
+
+"""
+    SchStockFlow
+
+Catlab `FreeSchema` presentation for ecological stock-and-flow diagrams (`Stock`, `Flow`,
+`fsrc`, `ftgt`, `sname`, `fname`, `rate`).
+"""
+@present SchStockFlow(FreeSchema) begin
+    Stock::Ob
+    Flow::Ob
+    fsrc::Hom(Flow, Stock)
+    ftgt::Hom(Flow, Stock)
+
+    Name::AttrType
+    Rate::AttrType
+    sname::Attr(Stock, Name)
+    fname::Attr(Flow, Name)
+    rate::Attr(Flow, Rate)
+end
+
+"""
+    StockFlowNet
+
+Catlab `ACSet` representing a closed/open ecological stock-and-flow diagram (Baez et al.
+2023) with typed `Stock` compartments, directed `Flow` arrows, and nonnegative flow rates.
+"""
+@acset_type StockFlowNet(SchStockFlow, index=[:fsrc, :ftgt])
+
+# ----------------------------------------------------------------------------
+# Unified abstract open ecological system interface
+# ----------------------------------------------------------------------------
+
+"""
+    AbstractOpenEcologicalSystem
+
+Abstract supertype for all Catlab-backed open ecological structured/decorated cospans:
+- [`OpenResistorCospan`](@ref) (`LandscapeConnectivity.jl`)
+- [`OpenReserveCospan`](@ref) (`ConservationPlanning.jl`)
+- [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`)
+- [`OpenWatershedCospan`](@ref) (`LandscapeDisturbance.jl`)
+- [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`)
+
+Every subtype supports the unified Catlab interface:
+`dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (`⋅`), `otimes` (`⊗`), and
+`oapply(uwd, systems)`.
+"""
+abstract type AbstractOpenEcologicalSystem end
+
+"""
+    EcologyInterface
+
+Boundary object (foot) of an [`AbstractOpenEcologicalSystem`](@ref), recording an ordered
+vector of named boundary ports.
+"""
+struct EcologyInterface
+    ports::Vector{Symbol}
+    function EcologyInterface(ports::AbstractVector{Symbol})
+        return new(collect(Symbol, ports))
+    end
+end
+
+EcologyInterface() = EcologyInterface(Symbol[])
+Base.length(x::EcologyInterface) = length(x.ports)
+Base.isempty(x::EcologyInterface) = isempty(x.ports)
+Base.:(==)(a::EcologyInterface, b::EcologyInterface) = a.ports == b.ports
+Base.hash(x::EcologyInterface, h::UInt) = hash(x.ports, hash(:EcologyInterface, h))
+
+munit(::Type{EcologyInterface}) = EcologyInterface()
+otimes(a::EcologyInterface, b::EcologyInterface) = EcologyInterface(vcat(a.ports, b.ports))
+
+# ----------------------------------------------------------------------------
+# 1. OpenResistorCospan (Baez-Fong decorated cospan of resistor networks)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenResistorCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed Baez–Fong decorated cospan over a symmetric conductance graph `G`:
+- `name`: identifier
+- `graph`: Catlab [`EcologicalGraph`](@ref) of interior + boundary nodes and conductances
+- `conductance`: symmetric sparse conductance matrix `W`
+- `node_names`: ordered node labels
+- `left_ports`, `right_ports`: ordered boundary port node names (`dom`, `codom`)
+- `raw`: optional underlying `LandscapeConnectivity.OpenResistanceNetwork`
+
+Supports `compose` (`⋅`), `otimes` (`⊗`), `oapply(uwd, cospans)`, and [`kron_reduce`](@ref).
+"""
+struct OpenResistorCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol,Float64}
+    conductance::SparseMatrixCSC{Float64,Int}
+    node_names::Vector{Symbol}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    raw::Any
+end
+
+function _build_eco_graph(node_names::Vector{Symbol}, W::SparseMatrixCSC{Float64,Int})
+    g = EcologicalGraph{Symbol,Float64}()
+    for nm in node_names
+        add_part!(g, :Node; nname=nm)
+    end
+    rows, cols, vals = findnz(W)
+    for k in eachindex(vals)
+        i, j, w = rows[k], cols[k], vals[k]
+        if i < j && w > 0.0
+            add_part!(g, :Edge; src=i, tgt=j,
+                      ename=Symbol(node_names[i], :_, node_names[j]), weight=w)
+        end
+    end
+    return g
+end
+
+"""
+    open_resistor_cospan(name, conductance, node_names; left, right, raw=nothing) -> OpenResistorCospan
+
+Construct an [`OpenResistorCospan`](@ref) directly from a symmetric nonnegative conductance
+matrix (or via the `LandscapeConnectivity` weakdep extension from an `OpenResistanceNetwork`).
+"""
+function open_resistor_cospan(name::Symbol,
+                              conductance::AbstractMatrix{<:Real},
+                              node_names::AbstractVector{Symbol};
+                              left::AbstractVector{Symbol}=Symbol[],
+                              right::AbstractVector{Symbol}=Symbol[],
+                              raw=nothing)
+    n = length(node_names)
+    size(conductance) == (n, n) ||
+        throw(ArgumentError("conductance must be $n × $n, got $(size(conductance))"))
+    W = sparse(Float64.(conductance))
+    nm_set = Set(node_names)
+    for p in left
+        p in nm_set || throw(CospanInterfaceError(:open_resistor_cospan,
+                                                  "left port :$p not in node_names"))
+    end
+    for p in right
+        p in nm_set || throw(CospanInterfaceError(:open_resistor_cospan,
+                                                  "right port :$p not in node_names"))
+    end
+    g = _build_eco_graph(collect(Symbol, node_names), W)
+    return OpenResistorCospan(name, g, W, collect(Symbol, node_names),
+                              collect(Symbol, left), collect(Symbol, right), raw)
+end
+
+function open_resistor_cospan(x; kwargs...)
+    ext = _require_ext(:CategoricalEcologyLandscapeConnectivityExt,
+                       :open_resistor_cospan, :LandscapeConnectivity)
+    return ext._open_resistor_cospan_impl(x; kwargs...)
+end
+
+dom(c::OpenResistorCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenResistorCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenResistorCospan) = c.graph
+feet(c::OpenResistorCospan) = (dom(c), codom(c))
+ports(c::OpenResistorCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+function legs(c::OpenResistorCospan)
+    idx = Dict(nm => i for (i, nm) in enumerate(c.node_names))
+    l_leg = [idx[p] for p in c.left_ports]
+    r_leg = [idx[p] for p in c.right_ports]
+    return (left=l_leg, right=r_leg)
+end
+
+function _glue_resistor_cospans(a::OpenResistorCospan, b::OpenResistorCospan,
+                                pairs::Vector{Tuple{Int,Int}};
+                                new_left::Vector{Symbol},
+                                new_right::Vector{Symbol},
+                                name::Symbol=Symbol(a.name, :_, b.name))
+    na = length(a.node_names)
+    nb = length(b.node_names)
+    # Build pushout identification map via disjoint-set / quotient on 1:(na+nb)
+    parent = collect(1:(na + nb))
+    function find_root(x)
+        while parent[x] != x
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        end
+        return x
+    end
+    for (ia, ib) in pairs
+        ra = find_root(ia)
+        rb = find_root(na + ib)
+        if ra != rb
+            parent[rb] = ra
+        end
+    end
+    roots = Int[]
+    root_to_new = Dict{Int,Int}()
+    new_names = Symbol[]
+    taken = Set{Symbol}()
+    for idx in 1:(na + nb)
+        r = find_root(idx)
+        if !haskey(root_to_new, r)
+            push!(roots, r)
+            nid = length(roots)
+            root_to_new[r] = nid
+            base_nm = r <= na ? a.node_names[r] : b.node_names[r - na]
+            nm = base_nm
+            k = 2
+            while nm in taken
+                nm = Symbol(base_nm, :_, k)
+                k += 1
+            end
+            push!(taken, nm)
+            push!(new_names, nm)
+        end
+    end
+    n_new = length(roots)
+    I_idx = Int[]
+    J_idx = Int[]
+    V_val = Float64[]
+    for (offset, W) in ((0, a.conductance), (na, b.conductance))
+        rs, cs, vs = findnz(W)
+        for k in eachindex(vs)
+            u = root_to_new[find_root(offset + rs[k])]
+            v = root_to_new[find_root(offset + cs[k])]
+            if u != v && vs[k] > 0.0
+                push!(I_idx, u)
+                push!(J_idx, v)
+                push!(V_val, vs[k])
+            end
+        end
+    end
+    W_new = sparse(I_idx, J_idx, V_val, n_new, n_new)
+    W_new = 0.5 * (W_new + sparse(W_new'))
+    # Map port names through quotient
+    idx_a = Dict(nm => i for (i, nm) in enumerate(a.node_names))
+    idx_b = Dict(nm => i for (i, nm) in enumerate(b.node_names))
+    mapped_left = [new_names[root_to_new[find_root(idx_a[p])]] for p in new_left]
+    mapped_right = [new_names[root_to_new[find_root(na + idx_b[p])]] for p in new_right]
+    return open_resistor_cospan(name, W_new, new_names;
+                                left=mapped_left, right=mapped_right)
+end
+
+function compose(a::OpenResistorCospan, b::OpenResistorCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    idx_a = Dict(nm => i for (i, nm) in enumerate(a.node_names))
+    idx_b = Dict(nm => i for (i, nm) in enumerate(b.node_names))
+    pairs = [(idx_a[a.right_ports[k]], idx_b[b.left_ports[k]])
+             for k in eachindex(a.right_ports)]
+    return _glue_resistor_cospans(a, b, pairs;
+                                  new_left=a.left_ports, new_right=b.right_ports)
+end
+
+function otimes(a::OpenResistorCospan, b::OpenResistorCospan)
+    na = length(a.node_names)
+    nb = length(b.node_names)
+    n_new = na + nb
+    W_new = spzeros(Float64, n_new, n_new)
+    W_new[1:na, 1:na] = a.conductance
+    W_new[(na + 1):n_new, (na + 1):n_new] = b.conductance
+    taken = Set{Symbol}(a.node_names)
+    b_mapped = Symbol[]
+    b_map = Dict{Symbol,Symbol}()
+    for nm in b.node_names
+        cand = nm
+        k = 2
+        while cand in taken
+            cand = Symbol(nm, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        push!(b_mapped, cand)
+        b_map[nm] = cand
+    end
+    new_names = vcat(a.node_names, b_mapped)
+    new_left = vcat(a.left_ports, [b_map[p] for p in b.left_ports])
+    new_right = vcat(a.right_ports, [b_map[p] for p in b.right_ports])
+    return open_resistor_cospan(Symbol(a.name, :_x_, b.name), W_new, new_names;
+                                left=new_left, right=new_right)
+end
+
+"""
+    kron_reduce(c::OpenResistorCospan; keep=nothing) -> OpenResistorCospan
+
+Apply the Baez–Fong Schur-complement (Kron reduction) functor eliminating all interior
+nodes while preserving exact pairwise effective resistances between boundary ports.
+"""
+function kron_reduce(c::OpenResistorCospan;
+                     keep::Union{Nothing,AbstractVector{Symbol}}=nothing)
+    keep_names = keep === nothing ? unique(vcat(c.left_ports, c.right_ports)) :
+                 collect(Symbol, keep)
+    idx_map = Dict(nm => i for (i, nm) in enumerate(c.node_names))
+    B = [idx_map[nm] for nm in keep_names]
+    B_set = Set(B)
+    I_nodes = [i for i in 1:length(c.node_names) if !(i in B_set)]
+    W = Matrix(c.conductance)
+    L = Diagonal(vec(sum(W; dims=2))) - W
+    if isempty(I_nodes)
+        return open_resistor_cospan(Symbol(c.name, :_kron), c.conductance, c.node_names;
+                                    left=c.left_ports, right=c.right_ports)
+    end
+    L_BB = L[B, B]
+    L_BI = L[B, I_nodes]
+    L_IB = L[I_nodes, B]
+    L_II = L[I_nodes, I_nodes]
+    L_red = L_BB - L_BI * (pinv(L_II) * L_IB)
+    L_red = 0.5 * (L_red + L_red')
+    nb = length(B)
+    W_red = zeros(Float64, nb, nb)
+    for i in 1:nb, j in 1:nb
+        if i != j
+            W_red[i, j] = max(0.0, -L_red[i, j])
+        end
+    end
+    return open_resistor_cospan(Symbol(c.name, :_kron), sparse(W_red), keep_names;
+                                left=c.left_ports, right=c.right_ports)
+end
+
+"""
+    effective_resistance_matrix(c::OpenResistorCospan) -> Matrix{Float64}
+
+Compute the exact pairwise effective resistance matrix between all nodes of `c` via the
+Moore–Penrose pseudoinverse of its graph Laplacian.
+"""
+function effective_resistance_matrix(c::OpenResistorCospan)
+    W = Matrix(c.conductance)
+    n = size(W, 1)
+    L = Diagonal(vec(sum(W; dims=2))) - W
+    Lp = pinv(L)
+    R = zeros(Float64, n, n)
+    for i in 1:n, j in 1:n
+        R[i, j] = max(0.0, Lp[i, i] + Lp[j, j] - 2.0 * Lp[i, j])
+    end
+    return R
+end
+
+"""
+    oapply(uwd::UndirectedWiringDiagram, cospans::AbstractDict{Symbol,<:OpenResistorCospan}) -> OpenResistorCospan
+
+Compose open resistor networks along a Catlab `UndirectedWiringDiagram` (`@relation`),
+identifying all ports wired to the same junction and exposing the diagram's outer ports.
+"""
+function oapply(uwd::UndirectedWiringDiagram,
+                cospans::AbstractDict{Symbol,<:OpenResistorCospan})
+    b_ids = collect(boxes(uwd))
+    isempty(b_ids) &&
+        throw(CospanInterfaceError(:oapply, "UndirectedWiringDiagram has no boxes"))
+    # Collect node offsets per box
+    box_cospans = OpenResistorCospan[]
+    offsets = Int[]
+    total_nodes = 0
+    for b in b_ids
+        bname = subpart(uwd, b, :name)
+        haskey(cospans, bname) ||
+            throw(CospanInterfaceError(:oapply,
+                                       "missing OpenResistorCospan for box :$bname"))
+        c = cospans[bname]
+        push!(box_cospans, c)
+        push!(offsets, total_nodes)
+        total_nodes += length(c.node_names)
+    end
+    # Union-find gluing by UWD junctions
+    parent = collect(1:total_nodes)
+    function find_root(x)
+        while parent[x] != x
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        end
+        return x
+    end
+    junction_rep = Dict{Int,Int}()
+    for (bi, b) in enumerate(b_ids)
+        c = box_cospans[bi]
+        p_all = vcat(c.left_ports, c.right_ports)
+        idx_c = Dict(nm => i for (i, nm) in enumerate(c.node_names))
+        b_ports = collect(ports(uwd, b))
+        length(b_ports) == length(p_all) ||
+            throw(CospanInterfaceError(:oapply,
+                                       "box :$(subpart(uwd, b, :name)) has $(length(b_ports)) UWD ports, " *
+                                       "expected $(length(p_all)) boundary ports"))
+        for (k, pid) in enumerate(b_ports)
+            j = junction(uwd, pid)
+            node_global = offsets[bi] + idx_c[p_all[k]]
+            if haskey(junction_rep, j)
+                r1 = find_root(junction_rep[j])
+                r2 = find_root(node_global)
+                r1 != r2 && (parent[r2] = r1)
+            else
+                junction_rep[j] = node_global
+            end
+        end
+    end
+    # Build merged conductance matrix
+    root_to_new = Dict{Int,Int}()
+    new_names = Symbol[]
+    taken = Set{Symbol}()
+    for (bi, c) in enumerate(box_cospans)
+        for (i, nm) in enumerate(c.node_names)
+            r = find_root(offsets[bi] + i)
+            if !haskey(root_to_new, r)
+                cand = nm
+                k = 2
+                while cand in taken
+                    cand = Symbol(nm, :_, k)
+                    k += 1
+                end
+                push!(taken, cand)
+                push!(new_names, cand)
+                root_to_new[r] = length(new_names)
+            end
+        end
+    end
+    n_new = length(new_names)
+    I_idx = Int[]
+    J_idx = Int[]
+    V_val = Float64[]
+    for (bi, c) in enumerate(box_cospans)
+        rs, cs, vs = findnz(c.conductance)
+        for k in eachindex(vs)
+            u = root_to_new[find_root(offsets[bi] + rs[k])]
+            v = root_to_new[find_root(offsets[bi] + cs[k])]
+            if u != v && vs[k] > 0.0
+                push!(I_idx, u)
+                push!(J_idx, v)
+                push!(V_val, vs[k])
+            end
+        end
+    end
+    W_new = sparse(I_idx, J_idx, V_val, n_new, n_new)
+    W_new = 0.5 * (W_new + sparse(W_new'))
+    outer_ports = Symbol[]
+    for op in ports(uwd; outer=true)
+        j = junction(uwd, op; outer=true)
+        haskey(junction_rep, j) &&
+            push!(outer_ports, new_names[root_to_new[find_root(junction_rep[j])]])
+    end
+    return open_resistor_cospan(:uwd_resistor_composite, W_new, new_names;
+                                left=outer_ports, right=Symbol[])
+end
+
+# ----------------------------------------------------------------------------
+# 2. OpenReserveCospan (Decorated cospan + lax monoidal Pareto frontier)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenReserveCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed decorated cospan over a spatial conservation planning region with boundary
+ports (`left_ports`, `right_ports`), optional `ConservationPlanning.OpenConservationRegion`
+payload `region`, and optional Pareto budget frontier `frontier::Vector{Tuple{Float64,Float64}}`.
+"""
+struct OpenReserveCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol,Float64}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    frontier::Vector{Tuple{Float64,Float64}}
+    region::Any
+end
+
+dom(c::OpenReserveCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenReserveCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenReserveCospan) = c.graph
+feet(c::OpenReserveCospan) = (dom(c), codom(c))
+ports(c::OpenReserveCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+legs(c::OpenReserveCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+"""
+    pareto_minkowski_sum(f1, f2; sense=:max, max_budget=Inf) -> Vector{Tuple{Float64,Float64}}
+
+Exact lax symmetric monoidal product on `(cost, value)` Pareto frontiers: computes the
+Minkowski sum `(c1 + c2, v1 + v2)` pruned to non-dominated frontier points.
+"""
+function pareto_minkowski_sum(f1::AbstractVector{<:Tuple{Real,Real}},
+                              f2::AbstractVector{<:Tuple{Real,Real}};
+                              sense::Symbol=:max, max_budget::Real=Inf)
+    pts = Tuple{Float64,Float64}[]
+    for (c1, v1) in f1, (c2, v2) in f2
+        c = Float64(c1 + c2)
+        c <= max_budget || continue
+        push!(pts, (c, Float64(v1 + v2)))
+    end
+    isempty(pts) && return pts
+    sort!(pts; by=p -> (p[1], sense === :max ? -p[2] : p[2]))
+    pruned = Tuple{Float64,Float64}[]
+    for (c, v) in pts
+        if isempty(pruned)
+            push!(pruned, (c, v))
+        else
+            _, v_prev = pruned[end]
+            better = sense === :max ? (v > v_prev + 1e-12) : (v < v_prev - 1e-12)
+            if better
+                if abs(c - pruned[end][1]) <= 1e-12
+                    pruned[end] = (c, v)
+                else
+                    push!(pruned, (c, v))
+                end
+            end
+        end
+    end
+    return pruned
+end
+
+"""
+    open_reserve_cospan(name, node_names, edges=[]; left, right, frontier, region=nothing) -> OpenReserveCospan
+    open_reserve_cospan(region; left_port=nothing, right_port=nothing, frontier=[]) -> OpenReserveCospan
+
+Construct an [`OpenReserveCospan`](@ref) directly or lift a
+`ConservationPlanning.OpenConservationRegion` (requires `using ConservationPlanning`).
+"""
+function open_reserve_cospan(name::Symbol,
+                             node_names::AbstractVector{Symbol},
+                             edges::AbstractVector{<:Tuple{Symbol,Symbol,Real}}=Tuple{Symbol,
+                                                                                      Symbol,
+                                                                                      Float64}[];
+                             left::AbstractVector{Symbol}=Symbol[],
+                             right::AbstractVector{Symbol}=Symbol[],
+                             frontier::AbstractVector{<:Tuple{Real,Real}}=Tuple{Float64,
+                                                                                Float64}[],
+                             region=nothing)
+    ns = collect(Symbol, node_names)
+    idx = Dict(s => i for (i, s) in enumerate(ns))
+    g = EcologicalGraph{Symbol,Float64}()
+    for s in ns
+        add_part!(g, :Node; nname=s)
+    end
+    for (u, v, w) in edges
+        haskey(idx, u) && haskey(idx, v) &&
+            add_part!(g, :Edge; src=idx[u], tgt=idx[v],
+                      ename=Symbol(u, :_, v), weight=Float64(w))
+    end
+    fr = Tuple{Float64,Float64}[(Float64(c), Float64(v)) for (c, v) in frontier]
+    return OpenReserveCospan(name, g, collect(Symbol, left), collect(Symbol, right), fr,
+                             region)
+end
+
+function open_reserve_cospan(region; kwargs...)
+    ext = _require_ext(:CategoricalEcologyConservationPlanningExt,
+                       :open_reserve_cospan, :ConservationPlanning)
+    return ext._open_reserve_cospan_impl(region; kwargs...)
+end
+
+function compose(a::OpenReserveCospan, b::OpenReserveCospan)
+    if a.region !== nothing && b.region !== nothing
+        ext = _require_ext(:CategoricalEcologyConservationPlanningExt,
+                           :compose, :ConservationPlanning)
+        return ext._compose_reserve_impl(a, b)
+    end
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    fr = isempty(a.frontier) || isempty(b.frontier) ?
+         vcat(a.frontier, b.frontier) : pareto_minkowski_sum(a.frontier, b.frontier)
+    na = [subpart(a.graph, i, :nname) for i in parts(a.graph, :Node)]
+    nb = [subpart(b.graph, i, :nname) for i in parts(b.graph, :Node)]
+    return open_reserve_cospan(Symbol(a.name, :_, b.name), unique(vcat(na, nb));
+                               left=a.left_ports, right=b.right_ports, frontier=fr)
+end
+
+function otimes(a::OpenReserveCospan, b::OpenReserveCospan)
+    if a.region !== nothing && b.region !== nothing
+        ext = _require_ext(:CategoricalEcologyConservationPlanningExt,
+                           :otimes, :ConservationPlanning)
+        return ext._otimes_reserve_impl(a, b)
+    end
+    fr = isempty(a.frontier) || isempty(b.frontier) ?
+         vcat(a.frontier, b.frontier) : pareto_minkowski_sum(a.frontier, b.frontier)
+    na = [subpart(a.graph, i, :nname) for i in parts(a.graph, :Node)]
+    nb = [subpart(b.graph, i, :nname) for i in parts(b.graph, :Node)]
+    return open_reserve_cospan(Symbol(a.name, :_x_, b.name), unique(vcat(na, nb));
+                               left=vcat(a.left_ports, b.left_ports),
+                               right=vcat(a.right_ports, b.right_ports), frontier=fr)
+end
+
+# ----------------------------------------------------------------------------
+# 3. OpenStockFlowCospan (Baez et al. 2023 open stock-and-flow networks)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenStockFlowCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed open stock-and-flow cospan over [`StockFlowNet`](@ref), lifting
+`EcosystemEnergetics` `NPZDModel`, `EcopathBalance`, and `FlowNetwork` models into
+composable decorated cospans with stoichiometric conservation checks and `SubStoch`
+Leontief closure.
+"""
+struct OpenStockFlowCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    net::StockFlowNet{Symbol,Float64}
+    stock_names::Vector{Symbol}
+    stoichiometry::Matrix{Float64}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    raw::Any
+end
+
+"""
+    open_stock_flow_cospan(name, stock_names, flows; left, right, raw=nothing) -> OpenStockFlowCospan
+
+Construct an [`OpenStockFlowCospan`](@ref) from stock names and directed `(fname, src, tgt, rate)`
+tuples (or via the `EcosystemEnergetics` weakdep extension from `NPZDModel`, `EcopathBalance`,
+or `FlowNetwork`).
+"""
+function open_stock_flow_cospan(name::Symbol,
+                                stock_names::AbstractVector{Symbol},
+                                flows::AbstractVector{<:Tuple{Symbol,Symbol,Symbol,Real}};
+                                left::AbstractVector{Symbol}=Symbol[],
+                                right::AbstractVector{Symbol}=Symbol[],
+                                raw=nothing)
+    sn = collect(Symbol, stock_names)
+    idx = Dict(s => i for (i, s) in enumerate(sn))
+    for p in left
+        haskey(idx, p) || throw(CospanInterfaceError(:open_stock_flow_cospan,
+                                                     "left port :$p not in stocks"))
+    end
+    for p in right
+        haskey(idx, p) || throw(CospanInterfaceError(:open_stock_flow_cospan,
+                                                     "right port :$p not in stocks"))
+    end
+    sf = StockFlowNet{Symbol,Float64}()
+    for s in sn
+        add_part!(sf, :Stock; sname=s)
+    end
+    S = zeros(Float64, length(sn), length(flows))
+    for (k, (fnm, u, v, r)) in enumerate(flows)
+        haskey(idx, u) || throw(ArgumentError("flow source :$u not in stock_names"))
+        haskey(idx, v) || throw(ArgumentError("flow target :$v not in stock_names"))
+        add_part!(sf, :Flow; fsrc=idx[u], ftgt=idx[v], fname=fnm, rate=Float64(r))
+        S[idx[u], k] -= 1.0
+        S[idx[v], k] += 1.0
+    end
+    return OpenStockFlowCospan(name, sf, sn, S, collect(Symbol, left),
+                               collect(Symbol, right), raw)
+end
+
+function open_stock_flow_cospan(model; kwargs...)
+    for ext_name in (:CategoricalEcologyEcosystemEnergeticsExt,
+                     :CategoricalEcologyWildlifeEpidemiologyExt,
+                     :CategoricalEcologyPVAExt)
+        ext = Base.get_extension(CategoricalEcology, ext_name)
+        if ext !== nothing && ext._handles_stock_flow(model)
+            return ext._open_stock_flow_cospan_impl(model; kwargs...)
+        end
+    end
+    throw(MissingEcologyExtensionError(:open_stock_flow_cospan,
+                                       :EcosystemEnergetics_or_WildlifeEpidemiology_or_PopulationViability))
+end
+
+dom(c::OpenStockFlowCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenStockFlowCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenStockFlowCospan) = c.net
+feet(c::OpenStockFlowCospan) = (dom(c), codom(c))
+ports(c::OpenStockFlowCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+function legs(c::OpenStockFlowCospan)
+    idx = Dict(s => i for (i, s) in enumerate(c.stock_names))
+    return (left=[idx[p] for p in c.left_ports], right=[idx[p] for p in c.right_ports])
+end
+
+"""
+    is_mass_conserving(c::OpenStockFlowCospan; atol=1e-12) -> Bool
+
+Check the stoichiometric cokernel conservation law `1ᵀ S = 0ᵀ` on `c.stoichiometry`.
+"""
+function is_mass_conserving(c::OpenStockFlowCospan; atol::Real=1e-12)
+    isempty(c.stoichiometry) && return true
+    col_sums = vec(sum(c.stoichiometry; dims=1))
+    return all(abs(v) <= atol for v in col_sums)
+end
+
+function compose(a::OpenStockFlowCospan, b::OpenStockFlowCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    # Pushout gluing on stocks: b.left_ports[k] ↦ a.right_ports[k]
+    smap = Dict{Symbol,Symbol}(b.left_ports[k] => a.right_ports[k]
+                               for k in eachindex(b.left_ports))
+    stocks = copy(a.stock_names)
+    seen = Set(stocks)
+    for s in b.stock_names
+        rs = get(smap, s, s)
+        if !(rs in seen)
+            push!(stocks, rs)
+            push!(seen, rs)
+        end
+    end
+    flows = Tuple{Symbol,Symbol,Symbol,Float64}[]
+    for f in parts(a.net, :Flow)
+        u = a.stock_names[subpart(a.net, f, :fsrc)]
+        v = a.stock_names[subpart(a.net, f, :ftgt)]
+        push!(flows, (subpart(a.net, f, :fname), u, v, subpart(a.net, f, :rate)))
+    end
+    for f in parts(b.net, :Flow)
+        u = get(smap, b.stock_names[subpart(b.net, f, :fsrc)],
+                b.stock_names[subpart(b.net, f, :fsrc)])
+        v = get(smap, b.stock_names[subpart(b.net, f, :ftgt)],
+                b.stock_names[subpart(b.net, f, :ftgt)])
+        push!(flows,
+              (Symbol(subpart(b.net, f, :fname), :_2), u, v,
+               subpart(b.net, f, :rate)))
+    end
+    new_right = [get(smap, p, p) for p in b.right_ports]
+    return open_stock_flow_cospan(Symbol(a.name, :_, b.name), stocks, flows;
+                                  left=a.left_ports, right=new_right)
+end
+
+function otimes(a::OpenStockFlowCospan, b::OpenStockFlowCospan)
+    taken = Set(a.stock_names)
+    bmap = Dict{Symbol,Symbol}()
+    stocks = copy(a.stock_names)
+    for s in b.stock_names
+        cand = s
+        k = 2
+        while cand in taken
+            cand = Symbol(s, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        push!(stocks, cand)
+        bmap[s] = cand
+    end
+    flows = Tuple{Symbol,Symbol,Symbol,Float64}[]
+    for f in parts(a.net, :Flow)
+        push!(flows,
+              (subpart(a.net, f, :fname),
+               a.stock_names[subpart(a.net, f, :fsrc)],
+               a.stock_names[subpart(a.net, f, :ftgt)],
+               subpart(a.net, f, :rate)))
+    end
+    for f in parts(b.net, :Flow)
+        push!(flows,
+              (Symbol(subpart(b.net, f, :fname), :_2),
+               bmap[b.stock_names[subpart(b.net, f, :fsrc)]],
+               bmap[b.stock_names[subpart(b.net, f, :ftgt)]],
+               subpart(b.net, f, :rate)))
+    end
+    new_left = vcat(a.left_ports, [bmap[p] for p in b.left_ports])
+    new_right = vcat(a.right_ports, [bmap[p] for p in b.right_ports])
+    return open_stock_flow_cospan(Symbol(a.name, :_x_, b.name), stocks, flows;
+                                  left=new_left, right=new_right)
+end
+
+"""
+    leontief_morphism(flow_net) -> NamedTuple
+
+Compute the `SubStoch` Leontief closure `(I - G)⁻¹` of an `EcosystemEnergetics.FlowNetwork`
+or `EcopathBalance`, returning `(G, leontief, spectral_radius, is_substochastic)`.
+Requires `using EcosystemEnergetics`.
+"""
+function leontief_morphism(flow_net)
+    ext = _require_ext(:CategoricalEcologyEcosystemEnergeticsExt,
+                       :leontief_morphism, :EcosystemEnergetics)
+    return ext._leontief_morphism_impl(flow_net)
+end
+
+# ----------------------------------------------------------------------------
+# 4. OpenWatershedCospan & OpenFireCospan (LandscapeDisturbance.jl)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenWatershedCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed decorated cospan of a dendritic watershed drainage DAG (`headwater` left
+ports flowing to `outlet` right ports), preserving exact Strahler order and drainage mass
+conservation under `compose` (`⋅`) and `otimes` (`⊗`).
+"""
+struct OpenWatershedCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol,Float64}
+    node_names::Vector{Symbol}
+    edges::Vector{Tuple{Symbol,Symbol,Float64}}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    raw::Any
+end
+
+"""
+    open_watershed_cospan(name, node_names, edges; left, right, raw=nothing) -> OpenWatershedCospan
+    open_watershed_cospan(stream_net; name=:watershed) -> OpenWatershedCospan
+
+Construct an [`OpenWatershedCospan`](@ref) directly or lift a
+`LandscapeDisturbance.StreamNetwork` (requires `using LandscapeDisturbance`).
+"""
+function open_watershed_cospan(name::Symbol,
+                               node_names::AbstractVector{Symbol},
+                               edges::AbstractVector{<:Tuple{Symbol,Symbol,Real}};
+                               left::AbstractVector{Symbol}=Symbol[],
+                               right::AbstractVector{Symbol}=Symbol[],
+                               raw=nothing)
+    ns = collect(Symbol, node_names)
+    idx = Dict(s => i for (i, s) in enumerate(ns))
+    g = EcologicalGraph{Symbol,Float64}()
+    for s in ns
+        add_part!(g, :Node; nname=s)
+    end
+    ev = Tuple{Symbol,Symbol,Float64}[]
+    for (u, v, w) in edges
+        haskey(idx, u) || throw(ArgumentError("watershed node :$u missing"))
+        haskey(idx, v) || throw(ArgumentError("watershed node :$v missing"))
+        add_part!(g, :Edge; src=idx[u], tgt=idx[v], ename=Symbol(u, :_to_, v),
+                  weight=Float64(w))
+        push!(ev, (u, v, Float64(w)))
+    end
+    return OpenWatershedCospan(name, g, ns, ev, collect(Symbol, left),
+                               collect(Symbol, right), raw)
+end
+
+function open_watershed_cospan(stream_net; kwargs...)
+    ext = _require_ext(:CategoricalEcologyLandscapeDisturbanceExt,
+                       :open_watershed_cospan, :LandscapeDisturbance)
+    return ext._open_watershed_cospan_impl(stream_net; kwargs...)
+end
+
+dom(c::OpenWatershedCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenWatershedCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenWatershedCospan) = c.graph
+feet(c::OpenWatershedCospan) = (dom(c), codom(c))
+ports(c::OpenWatershedCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+legs(c::OpenWatershedCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+function compose(a::OpenWatershedCospan, b::OpenWatershedCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    smap = Dict{Symbol,Symbol}(b.left_ports[k] => a.right_ports[k]
+                               for k in eachindex(b.left_ports))
+    nodes = copy(a.node_names)
+    seen = Set(nodes)
+    for s in b.node_names
+        rs = get(smap, s, s)
+        if !(rs in seen)
+            push!(nodes, rs)
+            push!(seen, rs)
+        end
+    end
+    edges = copy(a.edges)
+    for (u, v, w) in b.edges
+        push!(edges, (get(smap, u, u), get(smap, v, v), w))
+    end
+    new_right = [get(smap, p, p) for p in b.right_ports]
+    return open_watershed_cospan(Symbol(a.name, :_, b.name), nodes, edges;
+                                 left=a.left_ports, right=new_right)
+end
+
+function otimes(a::OpenWatershedCospan, b::OpenWatershedCospan)
+    taken = Set(a.node_names)
+    bmap = Dict{Symbol,Symbol}()
+    nodes = copy(a.node_names)
+    for s in b.node_names
+        cand = s
+        k = 2
+        while cand in taken
+            cand = Symbol(s, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        push!(nodes, cand)
+        bmap[s] = cand
+    end
+    edges = vcat(a.edges, [(bmap[u], bmap[v], w) for (u, v, w) in b.edges])
+    new_left = vcat(a.left_ports, [bmap[p] for p in b.left_ports])
+    new_right = vcat(a.right_ports, [bmap[p] for p in b.right_ports])
+    return open_watershed_cospan(Symbol(a.name, :_x_, b.name), nodes, edges;
+                                 left=new_left, right=new_right)
+end
+
+"""
+    OpenFireCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed asymmetric tropical MTT fire-arrival cospan over a weighted directed
+travel-time graph `G` (`left_ports` = ignition boundary, `right_ports` = exit boundary).
+"""
+struct OpenFireCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol,Float64}
+    node_names::Vector{Symbol}
+    travel_times::Matrix{Float64}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    raw::Any
+end
+
+"""
+    open_fire_cospan(name, node_names, travel_times; left, right, raw=nothing) -> OpenFireCospan
+    open_fire_cospan(fire_landscape; wind_speed=5.0, wind_dir=0.0, directions=8, ...) -> OpenFireCospan
+
+Construct an [`OpenFireCospan`](@ref) directly or lift a
+`LandscapeDisturbance.FireLandscape` (requires `using LandscapeDisturbance`).
+"""
+function open_fire_cospan(name::Symbol,
+                          node_names::AbstractVector{Symbol},
+                          travel_times::AbstractMatrix{<:Real};
+                          left::AbstractVector{Symbol}=Symbol[],
+                          right::AbstractVector{Symbol}=Symbol[],
+                          raw=nothing)
+    ns = collect(Symbol, node_names)
+    n = length(ns)
+    size(travel_times) == (n, n) ||
+        throw(ArgumentError("travel_times must be $n × $n, got $(size(travel_times))"))
+    T = Float64.(travel_times)
+    g = EcologicalGraph{Symbol,Float64}()
+    for s in ns
+        add_part!(g, :Node; nname=s)
+    end
+    for i in 1:n, j in 1:n
+        if i != j && isfinite(T[i, j])
+            add_part!(g, :Edge; src=i, tgt=j, ename=Symbol(ns[i], :_to_, ns[j]),
+                      weight=T[i, j])
+        end
+    end
+    return OpenFireCospan(name, g, ns, T, collect(Symbol, left),
+                          collect(Symbol, right), raw)
+end
+
+function open_fire_cospan(fire_landscape; kwargs...)
+    ext = _require_ext(:CategoricalEcologyLandscapeDisturbanceExt,
+                       :open_fire_cospan, :LandscapeDisturbance)
+    return ext._open_fire_cospan_impl(fire_landscape; kwargs...)
+end
+
+dom(c::OpenFireCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenFireCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenFireCospan) = c.graph
+feet(c::OpenFireCospan) = (dom(c), codom(c))
+ports(c::OpenFireCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+legs(c::OpenFireCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+function compose(a::OpenFireCospan, b::OpenFireCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    smap = Dict{Symbol,Symbol}(b.left_ports[k] => a.right_ports[k]
+                               for k in eachindex(b.left_ports))
+    nodes = copy(a.node_names)
+    seen = Set(nodes)
+    for s in b.node_names
+        rs = get(smap, s, s)
+        if !(rs in seen)
+            push!(nodes, rs)
+            push!(seen, rs)
+        end
+    end
+    n = length(nodes)
+    idx = Dict(s => i for (i, s) in enumerate(nodes))
+    T = fill(Inf, n, n)
+    for i in 1:n
+        T[i, i] = 0.0
+    end
+    for (i, u) in enumerate(a.node_names), (j, v) in enumerate(a.node_names)
+        T[idx[u], idx[v]] = min(T[idx[u], idx[v]], a.travel_times[i, j])
+    end
+    for (i, u) in enumerate(b.node_names), (j, v) in enumerate(b.node_names)
+        ru = get(smap, u, u)
+        rv = get(smap, v, v)
+        T[idx[ru], idx[rv]] = min(T[idx[ru], idx[rv]], b.travel_times[i, j])
+    end
+    new_right = [get(smap, p, p) for p in b.right_ports]
+    return open_fire_cospan(Symbol(a.name, :_, b.name), nodes, T;
+                            left=a.left_ports, right=new_right)
+end
+
+function otimes(a::OpenFireCospan, b::OpenFireCospan)
+    na = length(a.node_names)
+    nb = length(b.node_names)
+    taken = Set(a.node_names)
+    bmap = Dict{Symbol,Symbol}()
+    nodes = copy(a.node_names)
+    for s in b.node_names
+        cand = s
+        k = 2
+        while cand in taken
+            cand = Symbol(s, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        push!(nodes, cand)
+        bmap[s] = cand
+    end
+    T = fill(Inf, na + nb, na + nb)
+    T[1:na, 1:na] = a.travel_times
+    T[(na + 1):(na + nb), (na + 1):(na + nb)] = b.travel_times
+    new_left = vcat(a.left_ports, [bmap[p] for p in b.left_ports])
+    new_right = vcat(a.right_ports, [bmap[p] for p in b.right_ports])
+    return open_fire_cospan(Symbol(a.name, :_x_, b.name), nodes, T;
+                            left=new_left, right=new_right)
+end

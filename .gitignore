@@ -1,0 +1,8 @@
+Manifest.toml
+**/Manifest.toml
+docs/build/
+proofs/.lake/
+.DS_Store
+*.cov
+*.jl.*.cov
+*.mem

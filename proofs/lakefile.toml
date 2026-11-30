@@ -1,0 +1,29 @@
+name = "categorical_ecology_proofs"
+defaultTargets = ["CategoricalEcologyProofs"]
+# Share one dependency checkout (Mathlib ~7 GB) across the ecosystem's proofs/ projects. See ADR 0005.
+packagesDir = "../../.lake-packages"
+
+[[require]]
+name = "mdgen"
+git = "https://github.com/Seasawher/mdgen"
+rev = "v4.30.0"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.30.0"
+
+[[require]]
+name = "finite_kernels_proofs"
+path = "../../FiniteKernels.jl/proofs"
+
+[[require]]
+name = "decision_analysis_proofs"
+path = "../../DecisionAnalysis.jl/proofs"
+
+[[lean_lib]]
+name = "CategoricalEcologyProofs"
+
+[[lean_exe]]
+name = "check_certificate"
+root = "CheckCertificate"

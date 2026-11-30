@@ -1,0 +1,10 @@
+[deps]
+CategoricalEcology = "e7b4c9a2-3d18-4f56-9a0b-5c2d8e4f1a3c"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+
+[sources]
+CategoricalEcology = {path = ".."}
+
+[compat]
+Documenter = "1"
+julia = "1.13"

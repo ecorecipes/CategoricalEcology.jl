@@ -1,0 +1,11 @@
+using Test
+using CategoricalEcology
+
+@testset "CategoricalEcology.jl" begin
+    include("test_cospans.jl")
+    include("test_lawvere.jl")
+    include("test_functors.jl")
+    include("test_certificates.jl")
+    include("test_aqua.jl")
+    include("test_docstrings.jl")
+end

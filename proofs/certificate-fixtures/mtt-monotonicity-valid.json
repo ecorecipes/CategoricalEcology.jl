@@ -1,0 +1,1 @@
+{"cost_after":[["0","4","10"],["5","0","3"],["9","4","0"]],"cost_before":[["0","2","10"],["5","0","3"],["9","4","0"]],"arrival_after":["0","4","7"],"schema":"mtt-monotonicity-certificate/1","ignitions":[0],"arrival_before":["0","2","5"]}
