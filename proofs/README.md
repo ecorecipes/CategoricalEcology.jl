@@ -24,6 +24,9 @@ sharing the sibling `../../.lake-packages` Mathlib v4.30.0 checkout and importin
 - `CategoricalEcologyProofs/Certificate/Wave5Checkers.lean` & `CheckCertificate.lean` —
   Decidable `ℚ` certificate checkers with proved soundness theorems (`accepts_sound`) for
   all six JSON schemas exported by `CategoricalEcology.jl`.
+- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Ten ShadowBench SA-PASS
+  ([arXiv:2608.29270v1](https://arxiv.org/html/2608.29270v1)) semantic-alignment shadow
+  modules (31 atomic shadows, 51 verified Forward/Backward/Anchor declarations).
 
 ## Building & Auditing
 
@@ -33,5 +36,6 @@ Always invoke `lake` from inside `proofs/` so `elan` uses `leanprover/lean4:v4.3
 cd proofs
 make build
 make audit
+make shadows
 make check-fixtures
 ```

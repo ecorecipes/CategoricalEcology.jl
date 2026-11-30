@@ -28,6 +28,10 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.mttIter_antitone_steps
 #print axioms CategoricalEcologyProofs.mttFixedPoint_triangle
 #print axioms CategoricalEcologyProofs.mttFixedPoint_le_mttIter
+#print axioms CategoricalEcologyProofs.mttBellmanFP_nonneg_of_pos_offdiag
+#print axioms CategoricalEcologyProofs.mttBellmanFP_mono_of_pos_offdiag
+#print axioms CategoricalEcologyProofs.mttBellmanFP_unique_of_pos_offdiag
+#print axioms CategoricalEcologyProofs.mttBellmanFP_triangle_all
 
 -- Opinion pooling, Genest (1984) external Bayesianity, Cooke KL & AHP 1-cocycle (ExpertElicitation)
 #print axioms CategoricalEcologyProofs.linearPool_nonneg
@@ -35,6 +39,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.linearPool_unanimity
 #print axioms CategoricalEcologyProofs.prodPool_external_bayesianity
 #print axioms CategoricalEcologyProofs.ahp_cocycle_consistent
+#print axioms CategoricalEcologyProofs.ahp_cocycle_iff_ratio
 #print axioms CategoricalEcologyProofs.logPool_external_bayesianity
 #print axioms CategoricalEcologyProofs.cooke_kl_nonneg
 #print axioms CategoricalEcologyProofs.linearPool_not_externally_bayesian
@@ -46,6 +51,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.monitoring_evsi_monotone
 #print axioms CategoricalEcologyProofs.monitoring_parallel_dominates_left
 #print axioms CategoricalEcologyProofs.monitoring_parallel_dominates_right
+#print axioms CategoricalEcologyProofs.monitoring_parallel_strict_witness
 #print axioms CategoricalEcologyProofs.weitzman_discount_supermultiplicative
 
 -- Proved Wave 5 JSON certificate checkers

@@ -23,10 +23,12 @@ using SparseArrays
         @test length(feet(c1)) == 2
         @test apex(c1) isa EcologicalGraph
 
-        # Sequential composition: compose(c1, c2)
+        # Sequential composition: compose(c1, c2) and infix ⋅
         comp = compose(c1, c2)
         @test dom(comp) == EcologyInterface([:A])
         @test codom(comp) == EcologyInterface([:C])
+        @test dom(CategoricalEcology.:(⋅)(c1, c2)) == dom(comp)
+        @test codom(CategoricalEcology.:(⋅)(c1, c2)) == codom(comp)
 
         # Exact Baez-Fong Kron reduction functoriality:
         # kron(compose(c1, c2)) == kron(compose(kron(c1), kron(c2)))
@@ -38,10 +40,12 @@ using SparseArrays
         @test R_direct[1, 2] ≈ 1.5 atol = 1e-12
         @test R_direct ≈ R_factor atol = 1e-12
 
-        # Parallel monoidal product otimes
+        # Parallel monoidal product otimes and infix ⊗
         par = otimes(c1, c2)
         @test length(dom(par)) == 2
         @test length(codom(par)) == 2
+        @test dom(c1 ⊗ c2) == dom(par)
+        @test length(dom(c1) ⊗ dom(c2)) == 2
 
         # Catlab UndirectedWiringDiagram oapply composition
         uwd = @relation (x, z) begin

@@ -1,4 +1,4 @@
-.PHONY: build cache audit check-fixtures clean
+.PHONY: build cache audit shadows check-fixtures clean
 
 LIB := CategoricalEcologyProofs
 
@@ -13,6 +13,10 @@ audit:
 	@lake env lean Audit.lean > .lake/audit.log 2>&1 || { cat .lake/audit.log; exit 1; }
 	@cat .lake/audit.log
 	python3 scripts/audit.py .lake/audit.log
+
+shadows:
+	lake build Shadows --wfail
+	python3 scripts/check_shadows.py
 
 check-fixtures:
 	lake build check_certificate

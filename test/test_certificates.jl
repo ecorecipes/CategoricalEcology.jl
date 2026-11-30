@@ -54,6 +54,7 @@ using JSON
         @test parsed["schema"] == SHAPLEY_CORE_CERTIFICATE_SCHEMA
         @test parsed["in_core"] == true
         _check_roundtrip(txt, d -> (d["shapley"][1] = "3"))
+        _check_roundtrip(txt, d -> (d["in_core"] = false))
 
         @test_throws CertificateValidationError export_shapley_core_certificate(nothing, 3,
                                                                                 v,
@@ -72,6 +73,7 @@ using JSON
         @test parsed["pd_union"] == "17"
         @test parsed["pd_inter"] == "7"
         _check_roundtrip(txt, d -> (d["pd_union"] = "99"))
+        _check_roundtrip(txt, d -> push!(d["set_a"], 99))
     end
 
     @testset "4. mtt-monotonicity-certificate/1" begin
@@ -90,6 +92,7 @@ using JSON
         parsed = JSON.parse(txt)
         @test parsed["schema"] == MTT_MONOTONICITY_CERTIFICATE_SCHEMA
         _check_roundtrip(txt, d -> (d["arrival_after"][2] = "1"))
+        _check_roundtrip(txt, d -> (d["cost_after"][1][2] = "0"))
 
         @test_throws CertificateValidationError export_mtt_monotonicity_certificate(nothing,
                                                                                     ca, cb,

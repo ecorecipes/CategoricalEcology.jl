@@ -39,6 +39,9 @@ jobs:
       - name: Axiom audit
         working-directory: CategoricalEcology.jl/proofs
         run: make audit
+      - name: SA-PASS semantic alignment shadows
+        working-directory: CategoricalEcology.jl/proofs
+        run: make shadows
       - name: Certificate fixtures
         working-directory: CategoricalEcology.jl/proofs
         run: make check-fixtures

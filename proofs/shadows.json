@@ -1,0 +1,67 @@
+{
+  "schema": "shadowbench-sa-pass/1",
+  "reference": "https://arxiv.org/html/2608.29270v1",
+  "library": "CategoricalEcologyProofs",
+  "claims": [
+    {
+      "id": "ce.faith-pd",
+      "module": "FaithPDPolymatroid",
+      "shadows": 4,
+      "informal_claim": "Faith's Phylogenetic Diversity is a normalised, nonnegative, monotone, submodular polymatroid rank function with diminishing marginal returns."
+    },
+    {
+      "id": "ce.tropical-mtt",
+      "module": "TropicalMTTMonotonicity",
+      "shadows": 4,
+      "informal_claim": "Tropical wildfire MTT relaxation is monotone in travel times and initial ignitions; under strictly positive off-diagonal travel times, ignition-anchored Bellman fixed points are nonnegative, unique, satisfy the full asymmetric Lawvere triangle inequality, and are monotone in directed travel times."
+    },
+    {
+      "id": "ce.linear-pooling",
+      "module": "LinearPooling",
+      "shadows": 3,
+      "informal_claim": "Linear opinion pooling preserves nonnegativity, normalisation, and unanimity, but fails external Bayesianity (explicit 2-expert counterexample)."
+    },
+    {
+      "id": "ce.log-pooling-bayesianity",
+      "module": "LogPoolingBayesianity",
+      "shadows": 2,
+      "informal_claim": "Genest (1984) real-weight logarithmic pooling commutes with Bayesian updating by L, and integer-exponent product pooling over any ordered field commutes with updating by L^(sum m)."
+    },
+    {
+      "id": "ce.cooke-ahp",
+      "module": "CookeAndAHP",
+      "shadows": 3,
+      "informal_claim": "Cooke's relative information (KL divergence) is nonnegative, and a strictly positive pairwise comparison matrix satisfies the AHP 1-cocycle law if and only if it is a rank-1 ratio matrix with Perron eigenvalue |I|."
+    },
+    {
+      "id": "ce.blackwell-monitoring",
+      "module": "BlackwellMonitoring",
+      "shadows": 3,
+      "informal_claim": "Chained eDNA qPCR detection garbles availability without raising EVSI; combining two conditionally independent survey channels weakly Blackwell-dominates each marginal channel and strictly raises EVSI when the added channel is informative."
+    },
+    {
+      "id": "ce.weitzman-discounting",
+      "module": "WeitzmanDiscounting",
+      "shadows": 1,
+      "informal_claim": "Weitzman (1998) mixture discount factors D(t) = sum_s w_s r_s^t are super-multiplicative: D(t1) * D(t2) <= D(t1 + t2)."
+    },
+    {
+      "id": "ce.cert-vcg-shapley",
+      "module": "VCGAndShapleyCertificates",
+      "shadows": 4,
+      "informal_claim": "Accepted VCG certificates guarantee allocative efficiency, Clarke pivot payments, individual rationality, and dominant-strategy truthfulness; accepted Shapley/Core certificates certify exact Shapley values, efficiency, and bidirectional Core membership."
+    },
+    {
+      "id": "ce.cert-faith-mtt",
+      "module": "FaithAndMTTCertificates",
+      "shadows": 4,
+      "informal_claim": "Accepted Faith PD certificates verify all index bounds and derive submodularity/subadditivity; accepted MTT certificates enforce strictly positive off-diagonal travel times and derive nonnegativity, uniqueness, Lawvere triangle inequalities, and delay monotonicity."
+    },
+    {
+      "id": "ce.cert-pooling-blackwell",
+      "module": "PoolingAndBlackwellCertificates",
+      "shadows": 3,
+      "informal_claim": "Accepted pooling certificates satisfy both update-then-pool and pool-then-update by L^(sum m); accepted Blackwell monitoring certificates guarantee garbling dominance and universal EVSI ordering."
+    }
+  ]
+}

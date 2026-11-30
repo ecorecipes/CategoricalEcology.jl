@@ -1,6 +1,7 @@
 import Mathlib.Algebra.Field.Defs
 import Mathlib.Algebra.Order.Ring.Defs
 import Mathlib.Data.Finset.Lattice.Fold
+import Mathlib.Data.Finset.Max
 import Mathlib.Data.Fintype.Basic
 
 /-!
@@ -105,6 +106,117 @@ theorem mttFixedPoint_le_mttIter {C : V → V → K} {init T : V → K}
       rw [hfp u]
       exact mttRelax_mono (fun _ _ => le_refl _) (fun _ => le_refl _)
         (mttFixedPoint_le_mttIter hfp k) u
+
+/-- Ignition-anchored Bellman–Ford fixed point on a directed travel-time graph:
+ignition cells arrive at `0`, and every non-ignition cell attains the exact minimum
+arrival time `T v + C v u` over distinct predecessors `v ≠ u`. -/
+def IsBellmanFixedPoint (ign : V → Prop) (C : V → V → K) (T : V → K) : Prop :=
+  ∀ u : V,
+    (ign u → T u = 0) ∧
+    (¬ ign u →
+      (∀ v : V, v ≠ u → T u ≤ T v + C v u) ∧
+      (∃ v : V, v ≠ u ∧ T u = T v + C v u))
+
+/-- Strictly positive off-diagonal travel times eliminate zero-cost self-supporting cycles,
+forcing every ignition-anchored Bellman fixed point to be nonnegative everywhere. -/
+theorem mttBellmanFP_nonneg_of_pos_offdiag {ign : V → Prop} {C : V → V → K} {T : V → K}
+    (hpos : ∀ v u : V, v ≠ u → 0 < C v u)
+    (hfp : IsBellmanFixedPoint ign C T) : ∀ u : V, 0 ≤ T u := by
+  intro w
+  obtain ⟨u, _, hmin⟩ := Finset.exists_min_image Finset.univ T Finset.univ_nonempty
+  have hu_nonneg : 0 ≤ T u := by
+    by_contra hneg
+    push Not at hneg
+    have hnot : ¬ ign u := by
+      intro hign
+      have hz := (hfp u).1 hign
+      exact lt_irrefl (0 : K) (hz ▸ hneg)
+    obtain ⟨v, hvu, heq⟩ := ((hfp u).2 hnot).2
+    have hcvu : 0 < C v u := hpos v u hvu
+    have hle : T u ≤ T v := hmin v (Finset.mem_univ v)
+    have hlt : T v < T v + C v u := lt_add_of_pos_right (T v) hcvu
+    rw [← heq] at hlt
+    exact not_lt_of_ge hle hlt
+  exact le_trans hu_nonneg (hmin w (Finset.mem_univ w))
+
+/-- **Fuel-break Bellman Fixed-Point Monotonicity**: if directed travel times increase
+(`C₁ ≤ C₂`) and `C₂` has strictly positive off-diagonal travel times, then every
+ignition-anchored Bellman fixed point `T₁` of `C₁` is pointwise `≤` every ignition-anchored
+Bellman fixed point `T₂` of `C₂`. -/
+theorem mttBellmanFP_mono_of_pos_offdiag [DecidableEq V]
+    {ign : V → Prop} {C₁ C₂ : V → V → K} {T₁ T₂ : V → K}
+    (hC : ∀ v u : V, v ≠ u → C₁ v u ≤ C₂ v u)
+    (hpos₂ : ∀ v u : V, v ≠ u → 0 < C₂ v u)
+    (hfp₁ : IsBellmanFixedPoint ign C₁ T₁)
+    (hfp₂ : IsBellmanFixedPoint ign C₂ T₂) :
+    ∀ u : V, T₁ u ≤ T₂ u := by
+  classical
+  by_contra hall
+  push Not at hall
+  let S : Finset V := Finset.univ.filter fun w => T₂ w < T₁ w
+  have hSne : S.Nonempty := by
+    obtain ⟨w, hw⟩ := hall
+    exact ⟨w, Finset.mem_filter.mpr ⟨Finset.mem_univ w, hw⟩⟩
+  obtain ⟨u, huS, hmin⟩ := Finset.exists_min_image S T₂ hSne
+  have hu_lt : T₂ u < T₁ u := (Finset.mem_filter.mp huS).2
+  have hnot_ign : ¬ ign u := by
+    intro hign
+    have h1 := (hfp₁ u).1 hign
+    have h2 := (hfp₂ u).1 hign
+    rw [h1, h2] at hu_lt
+    exact lt_irrefl (0 : K) hu_lt
+  obtain ⟨v, hvu, heq₂⟩ := ((hfp₂ u).2 hnot_ign).2
+  have hTv_lt : T₂ v < T₂ u := by
+    have hcvu : 0 < C₂ v u := hpos₂ v u hvu
+    have hlt : T₂ v < T₂ v + C₂ v u := lt_add_of_pos_right (T₂ v) hcvu
+    rwa [← heq₂] at hlt
+  have hv_notS : v ∉ S := by
+    intro hvS
+    exact not_lt_of_ge (hmin v hvS) hTv_lt
+  have hT12v : T₁ v ≤ T₂ v := by
+    by_contra hgt
+    push Not at hgt
+    exact hv_notS (Finset.mem_filter.mpr ⟨Finset.mem_univ v, hgt⟩)
+  have htri₁ : T₁ u ≤ T₁ v + C₁ v u := ((hfp₁ u).2 hnot_ign).1 v hvu
+  have hle : T₁ u ≤ T₂ u := by
+    calc
+      T₁ u ≤ T₁ v + C₁ v u := htri₁
+      _ ≤ T₂ v + C₂ v u := add_le_add hT12v (hC v u hvu)
+      _ = T₂ u := heq₂.symm
+  exact not_lt_of_ge hle hu_lt
+
+/-- **Bellman Fixed-Point Uniqueness**: strictly positive off-diagonal travel times guarantee
+a unique ignition-anchored Bellman fixed point (closing zero-cycle loopholes). -/
+theorem mttBellmanFP_unique_of_pos_offdiag [DecidableEq V]
+    {ign : V → Prop} {C : V → V → K} {T₁ T₂ : V → K}
+    (hpos : ∀ v u : V, v ≠ u → 0 < C v u)
+    (hfp₁ : IsBellmanFixedPoint ign C T₁)
+    (hfp₂ : IsBellmanFixedPoint ign C T₂) :
+    ∀ u : V, T₁ u = T₂ u := fun u =>
+  le_antisymm
+    (mttBellmanFP_mono_of_pos_offdiag (fun _ _ _ => le_refl _) hpos hfp₁ hfp₂ u)
+    (mttBellmanFP_mono_of_pos_offdiag (fun _ _ _ => le_refl _) hpos hfp₂ hfp₁ u)
+
+/-- **Full Asymmetric Lawvere Triangle Inequality**: for any ignition-anchored Bellman fixed
+point with nonnegative diagonal and strictly positive off-diagonal travel times,
+`T u ≤ T v + C v u` holds for ALL pairs `(v, u)` (including ignition cells and `v = u`). -/
+theorem mttBellmanFP_triangle_all {ign : V → Prop} {C : V → V → K} {T : V → K}
+    (hdiag : ∀ u : V, 0 ≤ C u u)
+    (hpos : ∀ v u : V, v ≠ u → 0 < C v u)
+    (hfp : IsBellmanFixedPoint ign C T) (v u : V) :
+    T u ≤ T v + C v u := by
+  have hnn := mttBellmanFP_nonneg_of_pos_offdiag hpos hfp
+  by_cases hign : ign u
+  · rw [(hfp u).1 hign]
+    have hCnn : 0 ≤ C v u := by
+      by_cases hvu : v = u
+      · subst hvu; exact hdiag v
+      · exact le_of_lt (hpos v u hvu)
+    exact add_nonneg (hnn v) hCnn
+  · by_cases hvu : v = u
+    · subst hvu
+      exact le_add_of_nonneg_right (hdiag v)
+    · exact ((hfp u).2 hign).1 v hvu
 
 end TropicalMTT
 

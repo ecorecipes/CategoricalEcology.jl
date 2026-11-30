@@ -259,6 +259,9 @@ function export_mtt_monotonicity_certificate(dest,
         cb[i, j] >= 0 ||
             throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
                                              "negative travel time in cost_before"))
+        (i == j || cb[i, j] > 0) ||
+            throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                                             "off-diagonal travel time cost_before[$i,$j] must be strictly positive"))
         cb[i, j] <= ca[i, j] ||
             throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
                                              "cost_after[$i,$j] < cost_before[$i,$j]"))
@@ -296,14 +299,13 @@ end
 
 # 5. Opinion-pooling external Bayesianity certificate (`pooling-bayesianity-certificate/1`)
 """
-    export_pooling_bayesianity_certificate(dest, experts, weights, likelihood)
+    export_pooling_bayesianity_certificate(dest, experts, exponents, likelihood)
 
 Verify and export an exact rational `"pooling-bayesianity-certificate/1"` certifying
-external Bayesianity for integer-power logarithmic pooling (product pooling with
-exact rational weights summing to `1` where powers are exact integer exponents `m_k`, i.e.
-weighted geometric/product pooling `p_k^{m_k}` normalized by `∑ m_k = M`):
-updating every expert by `likelihood` and pooling produces the exact same posterior as
-pooling first and updating by `likelihood`!
+external Bayesianity for integer-exponent product pooling (`p_k^{m_k}` with total
+exponent `M = ∑ m_k > 0`): updating every expert by `likelihood` and product-pooling with
+exponents `m_k` produces the exact same posterior as product-pooling first and updating by
+`likelihood .^ M` (matching `CategoricalEcologyProofs.prodPool_external_bayesianity`).
 """
 function export_pooling_bayesianity_certificate(dest,
                                                 experts::AbstractMatrix{<:Real},

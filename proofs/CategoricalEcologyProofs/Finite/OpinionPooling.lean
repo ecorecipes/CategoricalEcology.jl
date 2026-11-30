@@ -159,6 +159,24 @@ theorem ahp_cocycle_consistent {I : Type} [Fintype I] {w : I → K} (hw : ∀ i,
       _ = (Fintype.card I : K) * w i := by
         rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
 
+/-- **Bidirectional AHP 1-Cocycle Characterisation**: a strictly positive pairwise comparison
+matrix `A` satisfies the transitive 1-cocycle law `A i k * A k j = A i j` if and only if
+it is a rank-1 ratio matrix `A i j = w i / w j` for some positive priority vector `w`. -/
+theorem ahp_cocycle_iff_ratio {I : Type} [Fintype I] [Nonempty I] {A : I → I → K}
+    (hpos : ∀ i j, 0 < A i j) :
+    (∀ i k j, A i k * A k j = A i j) ↔
+      ∃ w : I → K, (∀ i, 0 < w i) ∧ ∀ i j, A i j = w i / w j := by
+  constructor
+  · intro hcoc
+    obtain ⟨i₀⟩ := ‹Nonempty I›
+    refine ⟨fun i => A i i₀, fun i => hpos i i₀, fun i j => ?_⟩
+    have hne : A j i₀ ≠ 0 := ne_of_gt (hpos j i₀)
+    have hmul : A i j * A j i₀ = A i i₀ := hcoc i j i₀
+    exact eq_div_of_mul_eq hne hmul
+  · rintro ⟨w, hw, hA⟩ i k j
+    have hcons := (ahp_cocycle_consistent hw).2.2.1 i k j
+    simpa [hA] using hcons
+
 end FieldPooling
 
 section RealLogPooling

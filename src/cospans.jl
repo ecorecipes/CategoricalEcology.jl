@@ -105,6 +105,9 @@ Base.hash(x::EcologyInterface, h::UInt) = hash(x.ports, hash(:EcologyInterface, 
 
 munit(::Type{EcologyInterface}) = EcologyInterface()
 otimes(a::EcologyInterface, b::EcologyInterface) = EcologyInterface(vcat(a.ports, b.ports))
+(⊗)(a::EcologyInterface, b::EcologyInterface) = otimes(a, b)
+(⋅)(a::AbstractOpenEcologicalSystem, b::AbstractOpenEcologicalSystem) = compose(a, b)
+(⊗)(a::AbstractOpenEcologicalSystem, b::AbstractOpenEcologicalSystem) = otimes(a, b)
 
 # ----------------------------------------------------------------------------
 # 1. OpenResistorCospan (Baez-Fong decorated cospan of resistor networks)

@@ -14,16 +14,17 @@ Proved decidable `ℚ`-checkers backing `lake exe check_certificate FILE.json` f
 Wave 5 JSON certificate schemas exported by `CategoricalEcology.jl/src/certificates.jl`:
 
 1. `RawVCG` (`"vcg-certificate/1"`): reverse conservation procurement VCG auction
-   allocative efficiency, exact Clarke pivot payments, and individual rationality.
+   allocative efficiency, exact Clarke pivot payments, individual rationality, and
+   dominant-strategy truthfulness (DSIC) over all `2^n` unconstrained allocations.
 2. `RawShapleyCore` (`"shapley-core-certificate/1"`): finite TU cooperative game exact
-   Shapley allocation, efficiency, and optional Core membership over bitmasks `0..2^n - 1`.
-3. `RawFaithPD` (`"faith-pd-submodularity-certificate/1"`): Faith's PD polymatroid
-   submodularity `PD(A ∪ B) + PD(A ∩ B) ≤ PD(A) + PD(B)`.
-4. `RawMTTMonotonicity` (`"mtt-monotonicity-certificate/1"`): anisotropic wildfire MTT
-   fuel-break monotonicity `C_before ≤ C_after → T_before ≤ T_after` with Bellman fixed-point
-   verification.
+   Shapley allocation, efficiency, and bidirectional Core membership (`inCore = true ↔ ∀ S, v(S) ≤ ∑_{i ∈ S} φ_i`).
+3. `RawFaithPD` (`"faith-pd-submodularity-certificate/1"`): bounds-checked Faith's PD
+   exact evaluations with derived polymatroid submodularity and subadditivity.
+4. `RawMTTMonotonicity` (`"mtt-monotonicity-certificate/1"`): strictly positive off-diagonal
+   anisotropic wildfire MTT Bellman fixed points with derived nonnegativity, uniqueness,
+   full Lawvere triangle inequality, and fuel-break monotonicity `tBefore ≤ tAfter`.
 5. `RawPoolingBayesianity` (`"pooling-bayesianity-certificate/1"`): exact rational external
-   Bayesianity of integer-exponent product (logarithmic) opinion pooling.
+   Bayesianity of integer-exponent product pooling (`pool ∘ update_L = update_{L^(∑ m)} ∘ pool`).
 6. `RawBlackwellMonitoring` (`"blackwell-monitoring-certificate/1"`): exact stochastic
    garbling witness `coarse = garble fine garbling` implying `∀ u p, evsi u p coarse ≤ evsi u p fine`.
 -/
@@ -61,6 +62,13 @@ def RawVCG.optWelfare (r : RawVCG) : ℚ :=
 def RawVCG.optWelfareWithout (r : RawVCG) (i : Fin r.n) : ℚ :=
   ∑ j : Fin r.n, if j = i then 0 else max 0 (r.b j - r.bid j)
 
+/-- True quasi-linear surplus for bidder `i` with true cost `r.bid i` under an arbitrary
+unconstrained allocation `S` and Clarke pivot payment computed against misreport `altBid`. -/
+def RawVCG.devSurplus (r : RawVCG) (i : Fin r.n) (altBid : ℚ) (S : Fin r.n → Bool) : ℚ :=
+  let wDev := ∑ j : Fin r.n, if S j then r.b j - (if j = i then altBid else r.bid j) else 0
+  let pDev := if S i then altBid + (wDev - r.optWelfareWithout i) else 0
+  pDev - (if S i then r.bid i else 0)
+
 def RawVCG.Accepts (r : RawVCG) : Prop :=
   r.bids.length = r.n ∧
   r.winners.length = r.n ∧
@@ -79,23 +87,89 @@ def checkVCG (r : RawVCG) : Bool := decide r.Accepts
 
 /-- Soundness of `"vcg-certificate/1"`: if accepted, the winner allocation maximises total
 social welfare over ALL `2^n` allocations `S : Fin n → Bool`, payments satisfy the exact
-Clarke pivot rule, and every winner enjoys nonnegative surplus (individual rationality). -/
+Clarke pivot rule, every winner enjoys nonnegative surplus (IR), and truthful bidding
+weakly dominates every unilateral misreport `altBid` (DSIC). -/
 theorem RawVCG.accepts_sound (r : RawVCG) (h : checkVCG r = true) :
     (∀ S : Fin r.n → Bool, r.welfareOf S ≤ r.welfareOf r.win) ∧
     (∀ i : Fin r.n, r.pay i = if r.win i then r.bid i + (r.welfareOf r.win - r.optWelfareWithout i) else 0) ∧
-    (∀ i : Fin r.n, r.win i = true → r.bid i ≤ r.pay i) := by
+    (∀ i : Fin r.n, r.win i = true → r.bid i ≤ r.pay i) ∧
+    (∀ (i : Fin r.n) (altBid : ℚ) (S : Fin r.n → Bool),
+      r.devSurplus i altBid S ≤ r.pay i - (if r.win i then r.bid i else 0)) := by
   have hA : r.Accepts := of_decide_eq_true h
   rcases hA with ⟨_, _, _, _, htw, hopt, hwm, hpay, hir⟩
-  refine ⟨?_, ?_, hir⟩
-  · intro S
+  have hmax : ∀ S : Fin r.n → Bool, r.welfareOf S ≤ r.welfareOf r.win := by
+    intro S
     rw [hopt]
     unfold RawVCG.welfareOf RawVCG.optWelfare
-    refine Finset.sum_le_sum fun i _ => ?_
-    cases S i
-    · simp
-    · simp
-  · intro i
+    refine Finset.sum_le_sum fun j _ => ?_
+    cases S j <;> simp
+  have hpay' : ∀ i : Fin r.n,
+      r.pay i = if r.win i then r.bid i + (r.welfareOf r.win - r.optWelfareWithout i) else 0 := by
+    intro i
     rw [hpay i, htw, hwm i]
+  refine ⟨hmax, hpay', hir, ?_⟩
+  intro i altBid S
+  have htruth_nonneg : 0 ≤ r.pay i - (if r.win i then r.bid i else 0) := by
+    cases hw : r.win i
+    · rw [hpay' i, hw]; simp
+    · have := hir i hw; simp; linarith
+  have htruth_eq : r.pay i - (if r.win i then r.bid i else 0) =
+      r.welfareOf r.win - r.optWelfareWithout i := by
+    have hsplit : r.optWelfare - r.optWelfareWithout i = max 0 (r.b i - r.bid i) := by
+      unfold RawVCG.optWelfare RawVCG.optWelfareWithout
+      rw [← Finset.sum_sub_distrib]
+      rw [Finset.sum_eq_single i]
+      · simp
+      · intro j _ hji; simp [hji]
+      · intro hmem; exact absurd (Finset.mem_univ i) hmem
+    cases hw : r.win i
+    · have hzero : r.welfareOf r.win ≤ r.optWelfareWithout i := by
+        unfold RawVCG.welfareOf RawVCG.optWelfareWithout
+        refine Finset.sum_le_sum fun j _ => ?_
+        by_cases hji : j = i
+        · subst hji; simp [hw]
+        · simp only [if_neg hji]; cases r.win j <;> simp
+      have hge : r.optWelfareWithout i ≤ r.welfareOf r.win := by
+        rw [hopt]
+        have : 0 ≤ max 0 (r.b i - r.bid i) := le_max_left _ _
+        linarith
+      rw [hpay' i, hw]; simp; linarith
+    · rw [hpay' i, hw]; simp
+  unfold RawVCG.devSurplus
+  dsimp only
+  cases hSi : S i
+  · simp only [Bool.false_eq_true, ↓reduceIte, sub_self]
+    exact htruth_nonneg
+  · simp only [↓reduceIte]
+    have hdev_eq :
+        altBid + ((∑ j : Fin r.n, if S j then r.b j - (if j = i then altBid else r.bid j) else 0) -
+          r.optWelfareWithout i) - r.bid i =
+        r.welfareOf S - r.optWelfareWithout i := by
+      have hsum_diff :
+          (∑ j : Fin r.n, if S j then r.b j - (if j = i then altBid else r.bid j) else 0) +
+            (altBid - r.bid i) = r.welfareOf S := by
+        unfold RawVCG.welfareOf
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
+        have hwf :
+            ∑ j : Fin r.n, (if S j then r.b j - r.bid j else 0) =
+            (if S i then r.b i - r.bid i else 0) +
+              ∑ j ∈ Finset.univ.erase i, (if S j then r.b j - r.bid j else 0) :=
+          (Finset.add_sum_erase Finset.univ (fun j => if S j then r.b j - r.bid j else 0)
+            (Finset.mem_univ i)).symm
+        rw [hwf]
+        have hrest :
+            (∑ j ∈ Finset.univ.erase i, if S j then r.b j - (if j = i then altBid else r.bid j) else 0) =
+            (∑ j ∈ Finset.univ.erase i, if S j then r.b j - r.bid j else 0) := by
+          refine Finset.sum_congr rfl fun j hj => ?_
+          have hji : j ≠ i := (Finset.mem_erase.mp hj).1
+          simp [hji]
+        rw [hrest, hSi]
+        simp only [↓reduceIte]
+        ring
+      linarith
+    rw [hdev_eq, htruth_eq]
+    have hle := hmax S
+    linarith
 
 /-! ### 2. Cooperative TU game Shapley & Core (`"shapley-core-certificate/1"`) -/
 
@@ -136,7 +210,7 @@ def RawShapleyCore.Accepts (r : RawShapleyCore) : Prop :=
   r.val 0 = 0 ∧
   (∀ i : Fin r.nPlayers, r.phi i = r.exactShapley i) ∧
   (∑ i : Fin r.nPlayers, r.phi i = r.val (2 ^ r.nPlayers - 1)) ∧
-  (r.inCore = true → ∀ mask : Fin (2 ^ r.nPlayers), r.val mask.val ≤ r.coalitionSum mask.val)
+  (r.inCore = true ↔ ∀ mask : Fin (2 ^ r.nPlayers), r.val mask.val ≤ r.coalitionSum mask.val)
 
 instance (r : RawShapleyCore) : Decidable r.Accepts := by
   unfold RawShapleyCore.Accepts; infer_instance
@@ -144,15 +218,17 @@ instance (r : RawShapleyCore) : Decidable r.Accepts := by
 def checkShapleyCore (r : RawShapleyCore) : Bool := decide r.Accepts
 
 /-- Soundness of `"shapley-core-certificate/1"`: if accepted, `phi` is the exact Shapley
-allocation satisfying grand-coalition efficiency, and when `inCore = true` every coalition
-receives at least its stand-alone worth. -/
+allocation satisfying grand-coalition efficiency, and `inCore = true` holds if and only if
+every coalition receives at least its stand-alone worth (preventing false negatives as well
+as false positives). -/
 theorem RawShapleyCore.accepts_sound (r : RawShapleyCore) (h : checkShapleyCore r = true) :
+    r.val 0 = 0 ∧
     (∀ i : Fin r.nPlayers, r.phi i = r.exactShapley i) ∧
     (∑ i : Fin r.nPlayers, r.phi i = r.val (2 ^ r.nPlayers - 1)) ∧
-    (r.inCore = true → ∀ mask : Fin (2 ^ r.nPlayers), r.val mask.val ≤ r.coalitionSum mask.val) := by
+    (r.inCore = true ↔ ∀ mask : Fin (2 ^ r.nPlayers), r.val mask.val ≤ r.coalitionSum mask.val) := by
   have hA : r.Accepts := of_decide_eq_true h
-  rcases hA with ⟨_, _, _, _, _, hphi, heff, hcore⟩
-  exact ⟨hphi, heff, hcore⟩
+  rcases hA with ⟨_, _, _, _, hv0, hphi, heff, hcore⟩
+  exact ⟨hv0, hphi, heff, hcore⟩
 
 /-! ### 3. Faith's PD polymatroid submodularity (`"faith-pd-submodularity-certificate/1"`) -/
 
@@ -180,31 +256,45 @@ def RawFaithPD.anc (r : RawFaithPD) (i : Fin r.n) : Finset (Fin r.m) :=
 def RawFaithPD.finA (r : RawFaithPD) : Finset (Fin r.n) := natListToFinset r.n r.setA
 def RawFaithPD.finB (r : RawFaithPD) : Finset (Fin r.n) := natListToFinset r.n r.setB
 
+/-- Checks all index bounds explicitly (preventing silent out-of-range truncation),
+nonnegativity of branch weights, and exact `faithPD` evaluations. Submodularity and
+subadditivity are NOT checked redundantly — they are proved in `accepts_sound` via
+`faithPD_submodular` and `faithPD_subadditive`. -/
 def RawFaithPD.Accepts (r : RawFaithPD) : Prop :=
+  (∀ row ∈ r.support, ∀ e ∈ row, e < r.m) ∧
+  (∀ x ∈ r.setA, x < r.n) ∧
+  (∀ x ∈ r.setB, x < r.n) ∧
   (∀ e : Fin r.m, 0 ≤ r.w e) ∧
   r.pdA = faithPD r.w r.anc r.finA ∧
   r.pdB = faithPD r.w r.anc r.finB ∧
   r.pdUnion = faithPD r.w r.anc (r.finA ∪ r.finB) ∧
-  r.pdInter = faithPD r.w r.anc (r.finA ∩ r.finB) ∧
-  r.pdUnion + r.pdInter ≤ r.pdA + r.pdB
+  r.pdInter = faithPD r.w r.anc (r.finA ∩ r.finB)
 
 instance (r : RawFaithPD) : Decidable r.Accepts := by
   unfold RawFaithPD.Accepts; infer_instance
 
 def checkFaithPD (r : RawFaithPD) : Bool := decide r.Accepts
 
-/-- Soundness of `"faith-pd-submodularity-certificate/1"`: if accepted, every claimed PD
-value matches `faithPD` and obeys polymatroid submodularity and subadditivity. -/
+/-- Soundness of `"faith-pd-submodularity-certificate/1"`: if accepted, every taxon and edge
+index is in-bounds, all four PD quantities match `faithPD`, and polymatroid submodularity
+and subadditivity follow by `faithPD_submodular` and `faithPD_subadditive`. -/
 theorem RawFaithPD.accepts_sound (r : RawFaithPD) (h : checkFaithPD r = true) :
+    (∀ row ∈ r.support, ∀ e ∈ row, e < r.m) ∧
+    (∀ x ∈ r.setA, x < r.n) ∧
+    (∀ x ∈ r.setB, x < r.n) ∧
     r.pdA = faithPD r.w r.anc r.finA ∧
     r.pdB = faithPD r.w r.anc r.finB ∧
+    r.pdUnion = faithPD r.w r.anc (r.finA ∪ r.finB) ∧
+    r.pdInter = faithPD r.w r.anc (r.finA ∩ r.finB) ∧
     r.pdUnion + r.pdInter ≤ r.pdA + r.pdB ∧
     r.pdUnion ≤ r.pdA + r.pdB := by
   have hA : r.Accepts := of_decide_eq_true h
-  rcases hA with ⟨hw, hpa, hpb, hpu, hpi, hsub⟩
-  refine ⟨hpa, hpb, hsub, ?_⟩
-  rw [hpu, hpa, hpb]
-  exact faithPD_subadditive hw r.anc r.finA r.finB
+  rcases hA with ⟨hsup, ha, hb, hw, hpa, hpb, hpu, hpi⟩
+  refine ⟨hsup, ha, hb, hpa, hpb, hpu, hpi, ?_, ?_⟩
+  · rw [hpu, hpi, hpa, hpb]
+    exact faithPD_submodular hw r.anc r.finA r.finB
+  · rw [hpu, hpa, hpb]
+    exact faithPD_subadditive hw r.anc r.finA r.finB
 
 /-! ### 4. Tropical MTT fire-arrival monotonicity (`"mtt-monotonicity-certificate/1"`) -/
 
@@ -231,44 +321,61 @@ def RawMTTMonotonicity.tAfter (r : RawMTTMonotonicity) : Fin r.n → ℚ :=
 
 def RawMTTMonotonicity.isBellmanFP (r : RawMTTMonotonicity)
     (C : Fin r.n → Fin r.n → ℚ) (T : Fin r.n → ℚ) : Prop :=
-  ∀ u : Fin r.n,
-    if u.val ∈ r.ignitions then T u = 0
-    else
-      (∀ v : Fin r.n, v ≠ u → T u ≤ T v + C v u) ∧
-      (∃ v : Fin r.n, v ≠ u ∧ T u = T v + C v u)
+  IsBellmanFixedPoint (fun u : Fin r.n => u.val ∈ r.ignitions) C T
 
 instance (r : RawMTTMonotonicity) (C : Fin r.n → Fin r.n → ℚ) (T : Fin r.n → ℚ) :
     Decidable (r.isBellmanFP C T) := by
-  unfold RawMTTMonotonicity.isBellmanFP; infer_instance
+  unfold RawMTTMonotonicity.isBellmanFP IsBellmanFixedPoint; infer_instance
 
+/-- Checks rectangular dimensions, ignition bounds, nonnegative diagonals, strictly positive
+off-diagonal travel times (ruling out zero-cost cycles), `cBefore ≤ cAfter`, and both
+ignition-anchored Bellman fixed-point equations. Monotonicity `tBefore ≤ tAfter`,
+nonnegativity, uniqueness, and Lawvere triangle inequalities are all DERIVED in `accepts_sound`! -/
 def RawMTTMonotonicity.Accepts (r : RawMTTMonotonicity) : Prop :=
   0 < r.n ∧
   rect r.costBefore r.n r.n = true ∧
   rect r.costAfter r.n r.n = true ∧
   r.arrivalAfter.length = r.n ∧
+  (∀ x ∈ r.ignitions, x < r.n) ∧
   (∃ u : Fin r.n, u.val ∈ r.ignitions) ∧
   (∀ i j : Fin r.n, 0 ≤ r.cBefore i j ∧ r.cBefore i j ≤ r.cAfter i j) ∧
+  (∀ i j : Fin r.n, i ≠ j → 0 < r.cBefore i j) ∧
   r.isBellmanFP r.cBefore r.tBefore ∧
-  r.isBellmanFP r.cAfter r.tAfter ∧
-  (∀ u : Fin r.n, r.tBefore u ≤ r.tAfter u)
+  r.isBellmanFP r.cAfter r.tAfter
 
 instance (r : RawMTTMonotonicity) : Decidable r.Accepts := by
   unfold RawMTTMonotonicity.Accepts; infer_instance
 
 def checkMTTMonotonicity (r : RawMTTMonotonicity) : Bool := decide r.Accepts
 
-/-- Soundness of `"mtt-monotonicity-certificate/1"`: both arrival surfaces are exact
-Bellman–Ford fixed points satisfying asymmetric Lawvere triangle inequalities and
-monotonic delay `tBefore ≤ tAfter` everywhere. -/
+/-- Soundness of `"mtt-monotonicity-certificate/1"`: if accepted, both arrival surfaces
+are the UNIQUE nonnegative ignition-anchored Bellman–Ford fixed points, obey the full
+asymmetric Lawvere triangle inequality everywhere, and satisfy fuel-break delay
+monotonicity `tBefore ≤ tAfter` as a theorem (`mttBellmanFP_mono_of_pos_offdiag`). -/
 theorem RawMTTMonotonicity.accepts_sound (r : RawMTTMonotonicity)
     (h : checkMTTMonotonicity r = true) :
     (∀ i j : Fin r.n, r.cBefore i j ≤ r.cAfter i j) ∧
-    r.isBellmanFP r.cBefore r.tBefore ∧
-    r.isBellmanFP r.cAfter r.tAfter ∧
+    (∀ u : Fin r.n, 0 ≤ r.tBefore u ∧ 0 ≤ r.tAfter u) ∧
+    (∀ v u : Fin r.n, r.tBefore u ≤ r.tBefore v + r.cBefore v u) ∧
+    (∀ v u : Fin r.n, r.tAfter u ≤ r.tAfter v + r.cAfter v u) ∧
+    (∀ T' : Fin r.n → ℚ, r.isBellmanFP r.cAfter T' → ∀ u, T' u = r.tAfter u) ∧
     (∀ u : Fin r.n, r.tBefore u ≤ r.tAfter u) := by
   have hA : r.Accepts := of_decide_eq_true h
-  rcases hA with ⟨_, _, _, _, _, hC, hfb, hfa, hmono⟩
-  exact ⟨fun i j => (hC i j).2, hfb, hfa, hmono⟩
+  rcases hA with ⟨hn, _, _, _, _, _, hC, hposB, hfb, hfa⟩
+  haveI : Nonempty (Fin r.n) := ⟨⟨0, hn⟩⟩
+  have hposA : ∀ i j : Fin r.n, i ≠ j → 0 < r.cAfter i j := fun i j hij =>
+    lt_of_lt_of_le (hposB i j hij) (hC i j).2
+  have hdiagB : ∀ u : Fin r.n, 0 ≤ r.cBefore u u := fun u => (hC u u).1
+  have hdiagA : ∀ u : Fin r.n, 0 ≤ r.cAfter u u := fun u => le_trans (hC u u).1 (hC u u).2
+  refine ⟨fun i j => (hC i j).2, ?_, ?_, ?_, ?_, ?_⟩
+  · intro u
+    exact ⟨mttBellmanFP_nonneg_of_pos_offdiag hposB hfb u,
+           mttBellmanFP_nonneg_of_pos_offdiag hposA hfa u⟩
+  · exact mttBellmanFP_triangle_all hdiagB hposB hfb
+  · exact mttBellmanFP_triangle_all hdiagA hposA hfa
+  · intro T' hfp'
+    exact mttBellmanFP_unique_of_pos_offdiag hposA hfp' hfa
+  · exact mttBellmanFP_mono_of_pos_offdiag (fun v u _ => (hC v u).2) hposA hfb hfa
 
 /-! ### 5. External Bayesianity of product/log pooling (`"pooling-bayesianity-certificate/1"`) -/
 

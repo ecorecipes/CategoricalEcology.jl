@@ -2,8 +2,10 @@ import DecisionAnalysisProofs.Finite.Garbling
 import DecisionAnalysisProofs.Finite.ValueOfInformation
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Prod
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
 /-!
@@ -19,8 +21,9 @@ monitoring protocols (`EcologicalMonitoring.jl`) and Weitzman declining social d
   and prior (`EVSI(pcr ∘ avail) ≤ EVSI(avail)`).
 * `monitoring_evsi_monotone`: any garbled monitoring protocol achieves no higher EVSI.
 * `monitoring_parallel_dominates_left` / `monitoring_parallel_dominates_right`: combining
-  two conditionally independent survey channels (e.g. visual + eDNA) strictly Blackwell-
-  dominates either marginal channel alone.
+  two conditionally independent survey channels (e.g. visual + eDNA) weakly Blackwell-
+  dominates either marginal channel alone (`monitoring_parallel_strict_witness` exhibits a
+  concrete case of strict EVSI improvement when the second channel is informative).
 * `weitzman_discount_supermultiplicative`: for any uncertain-rate mixture discount function
   `D(t) = ∑_k w_k r_k^t` (`w_k ≥ 0`, `∑ w_k = 1`, `r_k ≥ 0`), `D(t₁) * D(t₂) ≤ D(t₁ + t₂)`
   (Jensen / Chebyshev covariance theorem underlying declining social discount rates).
@@ -120,6 +123,55 @@ theorem monitoring_parallel_dominates_right [DecidableEq Y₂] (u : A → Θ →
             · intro hmem
               exact absurd (Finset.mem_univ y₂) hmem
   exact ⟨hgarb, monitoring_evsi_monotone u p hgarb⟩
+
+/-- Concrete witness that adding an informative second survey channel can strictly increase
+EVSI: pairing a trivial uninformative channel `Bool → Unit` with a perfect detector
+`Bool → Bool` raises EVSI strictly from `0` to `1/2` on a uniform binary matching problem. -/
+theorem monitoring_parallel_strict_witness :
+    let u : Bool → Bool → ℚ := fun a θ => if a = θ then 1 else 0
+    let p : Bool → ℚ := fun _ => 1 / 2
+    let ch₁ : Bool → Unit → ℚ := fun _ _ => 1
+    let ch₂ : Bool → Bool → ℚ := deterministic id
+    evsi u p ch₁ < evsi u p (jointMonitoringChannel ch₁ ch₂) := by
+  intro u p ch₁ ch₂
+  have h1 : evsi u p ch₁ = 0 := by
+    change evsi u p constantExperiment = 0
+    unfold evsi
+    rw [valueWithInformation_constant, sub_self]
+  have hdom : evsi u p ch₂ ≤ evsi u p (jointMonitoringChannel ch₁ ch₂) :=
+    (monitoring_parallel_dominates_right u p (fun _ => by simp [ch₁]) ch₂).2
+  have h2 : evsi u p ch₂ = perfectValue u p - actNowValue u p := by
+    unfold evsi
+    rw [valueWithInformation_identity u (fun _ => by norm_num [p])]
+  have hmax_bool : ∀ f : Bool → ℚ, maxOver f = max (f true) (f false) := by
+    intro f
+    apply le_antisymm
+    · refine maxOver_le (fun b => ?_)
+      cases b
+      · exact le_max_right _ _
+      · exact le_max_left _ _
+    · exact max_le (le_maxOver f true) (le_maxOver f false)
+  have hperf : perfectValue u p = 1 := by
+    unfold perfectValue
+    rw [Fintype.sum_bool]
+    simp [hmax_bool, u, p]
+    norm_num
+  have hact : actNowValue u p = 1 / 2 := by
+    unfold actNowValue
+    rw [hmax_bool]
+    have htrue : expectedUtility u p true = 1 / 2 := by
+      unfold expectedUtility
+      rw [Fintype.sum_bool]
+      simp [u, p]
+    have hfalse : expectedUtility u p false = 1 / 2 := by
+      unfold expectedUtility
+      rw [Fintype.sum_bool]
+      simp [u, p]
+    rw [htrue, hfalse, max_self]
+  have hpos : (0 : ℚ) < evsi u p ch₂ := by
+    rw [h2, hperf, hact]
+    norm_num
+  linarith
 
 end MonitoringBlackwell
 
