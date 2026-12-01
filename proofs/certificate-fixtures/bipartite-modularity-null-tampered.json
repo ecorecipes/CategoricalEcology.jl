@@ -1,0 +1,1 @@
+{"schema":"bipartite-modularity-null/1","matrix":[["2","1","0"],["1","2","0"],["0","0","3"]],"row_modules":[1,1,2],"col_modules":[1,1,2],"total_weight":"9","modularity":"5/9"}

@@ -121,4 +121,86 @@ using SparseArrays
         @test L.dist[1, 3] ≈ 5.0 # a -> b -> c downwind
         @test L.dist[3, 1] ≈ 12.0 # c -> b -> a upwind
     end
+
+    @testset "OpenBipartiteCospan composition, Barber modularity audit & feasibility cone" begin
+        # Two plant-pollinator sub-webs sharing pollinator :bee1
+        W1 = [2.0 1.0;
+              1.0 2.0]
+        b1 = open_bipartite_cospan(:meadow_w, W1, [:p1, :p2], [:bee1, :bee2];
+                                   left=[:p1, :p2], right=[:bee1])
+        W2 = [3.0 1.0;
+              0.0 2.0]
+        b2 = open_bipartite_cospan(:meadow_e, W2, [:p3, :p4], [:bee1, :bee3];
+                                   left=[:bee1], right=[:bee3])
+
+        @test b1 isa AbstractOpenEcologicalSystem
+        @test dom(b1) == EcologyInterface([:p1, :p2])
+        @test codom(b1) == EcologyInterface([:bee1])
+        @test apex(b1) isa EcologicalGraph
+        @test length(legs(b1).left) == 2
+
+        # Same-guild sequential gluing on shared pollinator :bee1
+        bc = compose(b1, b2)
+        @test bc isa OpenBipartiteCospan
+        @test length(bc.row_species) == 4
+        @test length(bc.col_species) == 3
+        @test sum(bc.weights) ≈ sum(W1) + sum(W2) atol = 1e-12
+        @test dom(bc) == EcologyInterface([:p1, :p2])
+        @test codom(bc) == EcologyInterface([:bee3])
+        @test dom(CategoricalEcology.:(⋅)(b1, b2)) == dom(bc)
+
+        # Cross-guild bipartite-preserving gluing (b1.col glued to b3.row)
+        b3 = open_bipartite_cospan(:parasitoids, [4.0 0.0], [:bee1], [:wasp1, :wasp2];
+                                   left=[:bee1], right=[:wasp1])
+        bc_cross = compose(b1, b3)
+        @test length(bc_cross.row_species) == 4 # :p1, :p2, :wasp1, :wasp2
+        @test length(bc_cross.col_species) == 2 # :bee1, :bee2
+        @test sum(bc_cross.weights) ≈ sum(W1) + 4.0 atol = 1e-12
+
+        # Mixed same-guild and cross-guild gluing violates bipartiteness -> CospanInterfaceError
+        b_mix1 = open_bipartite_cospan(:m1, [1.0 1.0; 1.0 0.0], [:r1, :r2], [:c1, :c2];
+                                       left=[:r1], right=[:r2, :c1])
+        b_mix2 = open_bipartite_cospan(:m2, [1.0 0.0; 1.0 1.0], [:r2, :c1], [:d1, :d2];
+                                       left=[:r2, :c1], right=[:d1])
+        @test_throws CospanInterfaceError compose(b_mix1, b_mix2)
+
+        # Parallel monoidal product otimes / ⊗
+        bp = b1 ⊗ b2
+        @test size(bp.weights) == (4, 4)
+        @test sum(bp.weights) ≈ sum(W1) + sum(W2) atol = 1e-12
+        @test length(dom(bp)) == 3
+        @test length(codom(bp)) == 2
+
+        # Exact rational Barber null-model balance & modularity audit
+        A_rat = Rational{Int}[2//1 1//1 0//1;
+                              1//1 2//1 0//1;
+                              0//1 0//1 3//1]
+        aud_rat = barber_modularity_audit(A_rat, [1, 1, 2], [1, 1, 2])
+        @test aud_rat.total_weight == 9 // 1
+        @test aud_rat.modularity == 4 // 9
+        @test aud_rat.trivial_modularity == 0 // 1
+        @test aud_rat.max_row_sum_err == 0 // 1
+        @test aud_rat.max_col_sum_err == 0 // 1
+        @test aud_rat.null_balanced
+        @test aud_rat.in_bounds
+
+        aud_cospan = barber_modularity_audit(b1, [1, 2], [1, 2])
+        @test aud_cospan.null_balanced
+        @test aud_cospan.in_bounds
+        @test abs(aud_cospan.trivial_modularity) <= 1e-12
+
+        # Mutualistic feasibility cone & positive conic combination
+        cone = mutualistic_feasibility_cone(b1; beta_intra=1.0, beta_inter=0.1, gamma0=0.2)
+        @test cone.is_feasible_linear
+        @test cone.is_dynamically_stable
+        @test all(>(0.0), cone.equilibrium)
+        # Positive conic combination of two feasible growth vectors stays feasible
+        r1 = -cone.effective_matrix * [1.0, 2.0, 1.5, 0.5]
+        r2 = -cone.effective_matrix * [0.5, 1.0, 2.0, 1.5]
+        cone_mix = mutualistic_feasibility_cone(cone.effective_matrix;
+                                                r=0.4 .* r1 .+ 0.6 .* r2)
+        @test cone_mix.is_feasible_linear
+        @test cone_mix.equilibrium ≈
+              0.4 .* [1.0, 2.0, 1.5, 0.5] .+ 0.6 .* [0.5, 1.0, 2.0, 1.5] atol = 1e-10
+    end
 end

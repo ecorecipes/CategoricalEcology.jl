@@ -4,7 +4,7 @@ CurrentModule = CategoricalEcology
 
 # Structured & Decorated Ecological Cospans
 
-All five open ecological network types inherit from [`AbstractOpenEcologicalSystem`](@ref)
+All six open ecological network types inherit from [`AbstractOpenEcologicalSystem`](@ref)
 and share the Catlab interface `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose`
 (`⋅`), `otimes` (`⊗`), and `oapply`:
 
@@ -20,3 +20,8 @@ and share the Catlab interface `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, 
   `LandscapeDisturbance.StreamNetwork`.
 - [`OpenFireCospan`](@ref): Asymmetric anisotropic minimum-travel-time wildfire cospans
   from `LandscapeDisturbance.FireLandscape`.
+- [`OpenBipartiteCospan`](@ref): Weighted bipartite ecological interaction cospans from
+  `BipartiteEcologicalNetworks.BipartiteNetwork` and `WeightedBipartiteNetwork`, supporting
+  bipartite-preserving gluing, Barber null-model balance auditing
+  ([`barber_modularity_audit`](@ref)), and mutualistic feasibility cones
+  ([`mutualistic_feasibility_cone`](@ref)).

@@ -3,4 +3,6 @@ import CategoricalEcologyProofs.Finite.FaithPD
 import CategoricalEcologyProofs.Finite.TropicalMTT
 import CategoricalEcologyProofs.Finite.OpinionPooling
 import CategoricalEcologyProofs.Finite.BlackwellMonitoring
+import CategoricalEcologyProofs.Finite.EffectivePopulationSize
+import CategoricalEcologyProofs.Finite.BipartiteNetworks
 import CategoricalEcologyProofs.Certificate.Wave5Checkers

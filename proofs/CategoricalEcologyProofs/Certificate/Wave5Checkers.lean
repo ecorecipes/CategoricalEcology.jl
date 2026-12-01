@@ -2,6 +2,8 @@ import CategoricalEcologyProofs.Finite.FaithPD
 import CategoricalEcologyProofs.Finite.TropicalMTT
 import CategoricalEcologyProofs.Finite.OpinionPooling
 import CategoricalEcologyProofs.Finite.BlackwellMonitoring
+import CategoricalEcologyProofs.Finite.EffectivePopulationSize
+import CategoricalEcologyProofs.Finite.BipartiteNetworks
 import DecisionAnalysisProofs.Certificate.Check
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Factorial.Basic
@@ -10,7 +12,7 @@ import Mathlib.Tactic.Linarith
 /-!
 # CategoricalEcologyProofs.Certificate.Wave5Checkers
 
-Proved decidable `ℚ`-checkers backing `lake exe check_certificate FILE.json` for all six
+Proved decidable `ℚ`-checkers backing `lake exe check_certificate FILE.json` for all eight
 Wave 5 JSON certificate schemas exported by `CategoricalEcology.jl/src/certificates.jl`:
 
 1. `RawVCG` (`"vcg-certificate/1"`): reverse conservation procurement VCG auction
@@ -27,6 +29,12 @@ Wave 5 JSON certificate schemas exported by `CategoricalEcology.jl/src/certifica
    Bayesianity of integer-exponent product pooling (`pool ∘ update_L = update_{L^(∑ m)} ∘ pool`).
 6. `RawBlackwellMonitoring` (`"blackwell-monitoring-certificate/1"`): exact stochastic
    garbling witness `coarse = garble fine garbling` implying `∀ u p, evsi u p coarse ≤ evsi u p fine`.
+7. `RawBottleneckNeBound` (`"bottleneck-ne-bound/1"`): exact rational per-generation `N_e`
+   bottleneck retention `Q_T` and harmonic-mean constant-`N_e` upper bound
+   `Q_T ≤ (1 - 1 / (ploidy * N_harm))^T` derived from `cumRetentionRat_le_harmonicNe_pow`.
+8. `RawBipartiteModularityNull` (`"bipartite-modularity-null/1"`): exact rational Barber
+   bipartite modularity with derived zero null-model row/column/total sums, trivial
+   single-module `Q_B = 0`, and exact bounds `-1 ≤ Q_B ≤ 1`.
 -/
 
 set_option autoImplicit false
@@ -493,5 +501,116 @@ theorem RawBlackwellMonitoring.accepts_sound (r : RawBlackwellMonitoring)
   refine ⟨his, ?_⟩
   intro A _ _ u p
   exact monitoring_evsi_monotone u p his
+
+/-! ### 7. Temporal bottleneck `N_e` AM-GM bound (`"bottleneck-ne-bound/1"`) -/
+
+structure RawBottleneckNeBound where
+  ploidy : ℕ
+  neValues : List ℚ
+  exactRetention : ℚ
+  harmonicNe : ℚ
+  harmonicRetentionPow : ℚ
+
+def RawBottleneckNeBound.Accepts (r : RawBottleneckNeBound) : Prop :=
+  1 ≤ r.ploidy ∧
+  r.neValues ≠ [] ∧
+  (∀ n ∈ r.neValues, (1 : ℚ) / (r.ploidy : ℚ) < n) ∧
+  r.exactRetention = cumRetentionRat r.ploidy r.neValues ∧
+  r.harmonicNe = harmonicNeRat r.neValues ∧
+  r.harmonicRetentionPow = (1 - 1 / ((r.ploidy : ℚ) * r.harmonicNe)) ^ r.neValues.length
+
+instance (r : RawBottleneckNeBound) : Decidable r.Accepts := by
+  unfold RawBottleneckNeBound.Accepts; infer_instance
+
+def checkBottleneckNeBound (r : RawBottleneckNeBound) : Bool := decide r.Accepts
+
+/-- Soundness of `"bottleneck-ne-bound/1"`: if accepted, `exactRetention` and `harmonicNe`
+match their exact rational formulas, `0 < exactRetention ≤ 1`, `0 < harmonicNe`, and
+exact cumulative variance retention is bounded above by the harmonic-mean constant-`N_e`
+retention `(1 - 1 / (ploidy * harmonicNe)) ^ T` (derived from `cumRetentionRat_le_harmonicNe_pow`,
+proving `N_e^(T),exact ≤ N_e^(T),harmonic`). -/
+theorem RawBottleneckNeBound.accepts_sound (r : RawBottleneckNeBound)
+    (h : checkBottleneckNeBound r = true) :
+    0 < r.exactRetention ∧
+    r.exactRetention ≤ 1 ∧
+    0 < r.harmonicNe ∧
+    r.exactRetention = cumRetentionRat r.ploidy r.neValues ∧
+    r.harmonicRetentionPow = (1 - 1 / ((r.ploidy : ℚ) * r.harmonicNe)) ^ r.neValues.length ∧
+    r.exactRetention ≤ r.harmonicRetentionPow := by
+  have hA : r.Accepts := of_decide_eq_true h
+  rcases hA with ⟨hp, hne, hgt, hret, hharm, hpow⟩
+  refine ⟨?_, ?_, ?_, hret, hpow, ?_⟩
+  · rw [hret]; exact cumRetentionRat_pos hp hgt
+  · rw [hret]; exact cumRetentionRat_le_one hp hgt
+  · rw [hharm]; exact harmonicNeRat_pos hp hne hgt
+  · rw [hret, hpow, hharm]
+    exact cumRetentionRat_le_harmonicNe_pow hp hne hgt
+
+/-! ### 8. Barber bipartite modularity null-model balance (`"bipartite-modularity-null/1"`) -/
+
+structure RawBipartiteModularityNull where
+  matrix : List (List ℚ)
+  rowModules : List ℕ
+  colModules : List ℕ
+  totalWeight : ℚ
+  modularity : ℚ
+
+def RawBipartiteModularityNull.nRows (r : RawBipartiteModularityNull) : ℕ := r.matrix.length
+
+def RawBipartiteModularityNull.nCols (r : RawBipartiteModularityNull) : ℕ :=
+  match r.matrix with
+  | [] => 0
+  | row :: _ => row.length
+
+def RawBipartiteModularityNull.mat (r : RawBipartiteModularityNull) :
+    Fin r.nRows → Fin r.nCols → ℚ :=
+  table r.matrix r.nRows r.nCols
+
+def RawBipartiteModularityNull.rMod (r : RawBipartiteModularityNull) : Fin r.nRows → ℕ :=
+  fun i => r.rowModules.getD i.val 0
+
+def RawBipartiteModularityNull.cMod (r : RawBipartiteModularityNull) : Fin r.nCols → ℕ :=
+  fun j => r.colModules.getD j.val 0
+
+def RawBipartiteModularityNull.Accepts (r : RawBipartiteModularityNull) : Prop :=
+  0 < r.nRows ∧
+  0 < r.nCols ∧
+  rect r.matrix r.nRows r.nCols = true ∧
+  r.rowModules.length = r.nRows ∧
+  r.colModules.length = r.nCols ∧
+  (∀ i : Fin r.nRows, ∀ j : Fin r.nCols, 0 ≤ r.mat i j) ∧
+  0 < CategoricalEcologyProofs.totalWeight r.mat ∧
+  r.totalWeight = CategoricalEcologyProofs.totalWeight r.mat ∧
+  r.modularity = barberModularity r.mat r.rMod r.cMod
+
+instance (r : RawBipartiteModularityNull) : Decidable r.Accepts := by
+  unfold RawBipartiteModularityNull.Accepts; infer_instance
+
+def checkBipartiteModularityNull (r : RawBipartiteModularityNull) : Bool := decide r.Accepts
+
+/-- Soundness of `"bipartite-modularity-null/1"`: if accepted, the Barber null-model matrix
+has identically zero row sums, column sums, and total sum; assigning all row and column
+species to a single module yields `Q_B = 0`; and the exact modularity satisfies
+`-1 ≤ Q_B ≤ 1` (`|Q_B| ≤ 1`). -/
+theorem RawBipartiteModularityNull.accepts_sound (r : RawBipartiteModularityNull)
+    (h : checkBipartiteModularityNull r = true) :
+    (∀ i : Fin r.nRows, ∑ j : Fin r.nCols, barberMatrix r.mat i j = 0) ∧
+    (∀ j : Fin r.nCols, ∑ i : Fin r.nRows, barberMatrix r.mat i j = 0) ∧
+    (∑ i : Fin r.nRows, ∑ j : Fin r.nCols, barberMatrix r.mat i j = 0) ∧
+    (∀ g : ℕ, barberModularity r.mat (fun _ => g) (fun _ => g) = 0) ∧
+    r.totalWeight = CategoricalEcologyProofs.totalWeight r.mat ∧
+    r.modularity = barberModularity r.mat r.rMod r.cMod ∧
+    (-1 ≤ r.modularity ∧ r.modularity ≤ 1) ∧
+    |r.modularity| ≤ 1 := by
+  have hA : r.Accepts := of_decide_eq_true h
+  rcases hA with ⟨_, _, _, _, _, hnn, hm_pos, htw, hmod⟩
+  have hm_ne : CategoricalEcologyProofs.totalWeight r.mat ≠ 0 := ne_of_gt hm_pos
+  refine ⟨row_sum_barber_zero hm_ne,
+          col_sum_barber_zero hm_ne,
+          total_sum_barber_zero hm_ne,
+          barberModularity_trivial_zero hm_ne,
+          htw, hmod, ?_, ?_⟩
+  · rw [hmod]; exact barberModularity_bounds hnn hm_pos r.rMod r.cMod
+  · rw [hmod]; exact barberModularity_abs_le_one hnn hm_pos r.rMod r.cMod
 
 end CategoricalEcologyProofs.Certificate

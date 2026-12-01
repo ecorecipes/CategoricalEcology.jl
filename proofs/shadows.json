@@ -62,6 +62,24 @@
       "module": "PoolingAndBlackwellCertificates",
       "shadows": 3,
       "informal_claim": "Accepted pooling certificates satisfy both update-then-pool and pool-then-update by L^(sum m); accepted Blackwell monitoring certificates guarantee garbling dominance and universal EVSI ordering."
+    },
+    {
+      "id": "ce.effective-size-bottleneck",
+      "module": "EffectiveSizeBottleneck",
+      "shadows": 4,
+      "informal_claim": "Cumulative neutral variance retention Q_T is a monoidal homomorphism bounded in (0, 1], monotone in per-generation N_e, and bounded above by the harmonic-mean constant-N_e retention power (proving N_e^(T),exact <= N_e^(T),harmonic); directional adaptive variance beta' G beta is nonnegative for PSD G, scales quadratically, is Loewner-monotone, and has direction-independent retention ratio r under scalar drift G' = r G."
+    },
+    {
+      "id": "ce.bipartite-modularity-feasibility",
+      "module": "BipartiteModularityAndFeasibility",
+      "shadows": 4,
+      "informal_claim": "Barber's bipartite modularity matrix has identically zero row sums, column sums, and total sum; single-module Q_B equals 0 and any partition satisfies |Q_B| <= 1; mutualistic linear feasibility cones are closed under positive conic and convex combinations; binary NODF pair scores lie in [0, 1], vanish when k_i <= k_j, and equal 1 under strict nestedness."
+    },
+    {
+      "id": "ce.cert-wave5b",
+      "module": "Wave5bCertificates",
+      "shadows": 4,
+      "informal_claim": "Accepted bottleneck-ne-bound/1 certificates certify exact Q_T in (0, 1], positive harmonic N_e, and Q_T <= (1 - 1 / (ploidy * N_harm))^T; accepted bipartite-modularity-null/1 certificates certify exact Barber null-model zero row/col/total sums, trivial single-module Q_B = 0, and |Q_B| <= 1."
     }
   ]
 }

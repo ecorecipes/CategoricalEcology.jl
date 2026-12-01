@@ -77,6 +77,7 @@ Abstract supertype for all Catlab-backed open ecological structured/decorated co
 - [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`)
 - [`OpenWatershedCospan`](@ref) (`LandscapeDisturbance.jl`)
 - [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`)
+- [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`)
 
 Every subtype supports the unified Catlab interface:
 `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (`⋅`), `otimes` (`⊗`), and
@@ -669,14 +670,16 @@ end
 function open_stock_flow_cospan(model; kwargs...)
     for ext_name in (:CategoricalEcologyEcosystemEnergeticsExt,
                      :CategoricalEcologyWildlifeEpidemiologyExt,
-                     :CategoricalEcologyPVAExt)
+                     :CategoricalEcologyPVAExt,
+                     :CategoricalEcologyBipartiteNetworksExt,
+                     :CategoricalEcologyEffectiveSizeExt)
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && ext._handles_stock_flow(model)
             return ext._open_stock_flow_cospan_impl(model; kwargs...)
         end
     end
     throw(MissingEcologyExtensionError(:open_stock_flow_cospan,
-                                       :EcosystemEnergetics_or_WildlifeEpidemiology_or_PopulationViability))
+                                       :EcosystemEnergetics_or_BipartiteEcologicalNetworks_or_EffectivePopulationSize))
 end
 
 dom(c::OpenStockFlowCospan) = EcologyInterface(c.left_ports)
@@ -1016,4 +1019,379 @@ function otimes(a::OpenFireCospan, b::OpenFireCospan)
     new_right = vcat(a.right_ports, [bmap[p] for p in b.right_ports])
     return open_fire_cospan(Symbol(a.name, :_x_, b.name), nodes, T;
                             left=new_left, right=new_right)
+end
+
+# ----------------------------------------------------------------------------
+# 5. OpenBipartiteCospan (BipartiteEcologicalNetworks.jl)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenBipartiteCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed structured cospan of a weighted bipartite ecological interaction network
+(e.g. plant–pollinator, seed-dispersal, or host–parasitoid webs) with distinct row-guild
+and column-guild species sets, nonnegative interaction weight matrix `weights::Matrix{Float64}`,
+and boundary species feet (`left_ports`, `right_ports`).
+
+Supports bipartite-preserving sequential gluing `compose` (`⋅`), parallel monoidal product
+`otimes` (`⊗`), [`barber_modularity_audit`](@ref), and [`mutualistic_feasibility_cone`](@ref).
+"""
+struct OpenBipartiteCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol,Float64}
+    row_species::Vector{Symbol}
+    col_species::Vector{Symbol}
+    weights::Matrix{Float64}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    row_guild::Symbol
+    col_guild::Symbol
+    raw::Any
+end
+
+function _build_bipartite_eco_graph(row_species::Vector{Symbol},
+                                    col_species::Vector{Symbol},
+                                    W::Matrix{Float64})
+    R, C = size(W)
+    g = EcologicalGraph{Symbol,Float64}()
+    for nm in row_species
+        add_part!(g, :Node; nname=nm)
+    end
+    for nm in col_species
+        add_part!(g, :Node; nname=nm)
+    end
+    for i in 1:R, j in 1:C
+        if W[i, j] > 0.0
+            add_part!(g, :Edge; src=i, tgt=R + j,
+                      ename=Symbol(row_species[i], :_to_, col_species[j]),
+                      weight=W[i, j])
+        end
+    end
+    return g
+end
+
+"""
+    open_bipartite_cospan(name, weights, row_species, col_species;
+                          left=row_species, right=col_species,
+                          row_guild=:plants, col_guild=:pollinators,
+                          raw=nothing) -> OpenBipartiteCospan
+    open_bipartite_cospan(net; kwargs...) -> OpenBipartiteCospan
+
+Construct an [`OpenBipartiteCospan`](@ref) directly from a nonnegative `R × C` interaction
+weight matrix and disjoint row/column species labels, or lift a
+`BipartiteEcologicalNetworks.BipartiteNetwork` / `WeightedBipartiteNetwork` (requires
+`using BipartiteEcologicalNetworks`).
+"""
+function open_bipartite_cospan(name::Symbol,
+                               weights::AbstractMatrix{<:Real},
+                               row_species::AbstractVector{Symbol},
+                               col_species::AbstractVector{Symbol};
+                               left::AbstractVector{Symbol}=collect(Symbol, row_species),
+                               right::AbstractVector{Symbol}=collect(Symbol, col_species),
+                               row_guild::Symbol=:plants,
+                               col_guild::Symbol=:pollinators,
+                               raw=nothing)
+    R, C = size(weights)
+    (R > 0 && C > 0) || throw(ArgumentError("weights matrix must be non-empty"))
+    length(row_species) == R ||
+        throw(ArgumentError("row_species length $(length(row_species)) != $R"))
+    length(col_species) == C ||
+        throw(ArgumentError("col_species length $(length(col_species)) != $C"))
+    rs = collect(Symbol, row_species)
+    cs = collect(Symbol, col_species)
+    length(unique(rs)) == R || throw(ArgumentError("row_species must be unique"))
+    length(unique(cs)) == C || throw(ArgumentError("col_species must be unique"))
+    isempty(intersect(rs, cs)) ||
+        throw(ArgumentError("row_species and col_species must be disjoint for a bipartite cospan"))
+    W = Matrix{Float64}(weights)
+    all(v -> isfinite(v) && v >= 0.0, W) ||
+        throw(ArgumentError("bipartite weights must be finite and non-negative"))
+    all_sp = union(Set(rs), Set(cs))
+    for p in left
+        p in all_sp || throw(CospanInterfaceError(:open_bipartite_cospan,
+                                                  "left port :$p not in row_species or col_species"))
+    end
+    for p in right
+        p in all_sp || throw(CospanInterfaceError(:open_bipartite_cospan,
+                                                  "right port :$p not in row_species or col_species"))
+    end
+    g = _build_bipartite_eco_graph(rs, cs, W)
+    return OpenBipartiteCospan(name, g, rs, cs, W, collect(Symbol, left),
+                               collect(Symbol, right), row_guild, col_guild, raw)
+end
+
+function open_bipartite_cospan(net; kwargs...)
+    ext = _require_ext(:CategoricalEcologyBipartiteNetworksExt,
+                       :open_bipartite_cospan, :BipartiteEcologicalNetworks)
+    return ext._open_bipartite_cospan_impl(net; kwargs...)
+end
+
+dom(c::OpenBipartiteCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenBipartiteCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenBipartiteCospan) = c.graph
+feet(c::OpenBipartiteCospan) = (dom(c), codom(c))
+ports(c::OpenBipartiteCospan) = (left=copy(c.left_ports), right=copy(c.right_ports))
+
+function legs(c::OpenBipartiteCospan)
+    all_nodes = vcat(c.row_species, c.col_species)
+    idx = Dict(nm => i for (i, nm) in enumerate(all_nodes))
+    return (left=[idx[p] for p in c.left_ports], right=[idx[p] for p in c.right_ports])
+end
+
+function _quotient_partition(names_a::Vector{Symbol}, names_b::Vector{Symbol},
+                             pairs::Vector{Tuple{Int,Int}}, taken::Set{Symbol})
+    na = length(names_a)
+    nb = length(names_b)
+    parent = collect(1:(na + nb))
+    function find_root(x)
+        while parent[x] != x
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        end
+        return x
+    end
+    for (ia, ib) in pairs
+        ra = find_root(ia)
+        rb = find_root(na + ib)
+        ra != rb && (parent[rb] = ra)
+    end
+    root_to_new = Dict{Int,Int}()
+    new_names = Symbol[]
+    for idx in 1:(na + nb)
+        r = find_root(idx)
+        if !haskey(root_to_new, r)
+            base_nm = r <= na ? names_a[r] : names_b[r - na]
+            cand = base_nm
+            k = 2
+            while cand in taken
+                cand = Symbol(base_nm, :_, k)
+                k += 1
+            end
+            push!(taken, cand)
+            push!(new_names, cand)
+            root_to_new[r] = length(new_names)
+        end
+    end
+    map_a = [root_to_new[find_root(i)] for i in 1:na]
+    map_b = [root_to_new[find_root(na + j)] for j in 1:nb]
+    return new_names, map_a, map_b
+end
+
+function compose(a::OpenBipartiteCospan, b::OpenBipartiteCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(CospanInterfaceError(:compose,
+                                   "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"))
+    r_idx_a = Dict(nm => i for (i, nm) in enumerate(a.row_species))
+    c_idx_a = Dict(nm => j for (j, nm) in enumerate(a.col_species))
+    r_idx_b = Dict(nm => i for (i, nm) in enumerate(b.row_species))
+    c_idx_b = Dict(nm => j for (j, nm) in enumerate(b.col_species))
+
+    # Determine whether gluing preserves bipartition directly or flips b's bipartition
+    parities = Bool[]
+    for k in eachindex(a.right_ports)
+        pa_row = haskey(r_idx_a, a.right_ports[k])
+        pb_row = haskey(r_idx_b, b.left_ports[k])
+        push!(parities, pa_row == pb_row)
+    end
+    flip_b = if isempty(parities) || all(parities)
+        false
+    elseif all(!, parities)
+        true
+    else
+        throw(CospanInterfaceError(:compose,
+                                   "gluing interface mixes same-guild and cross-guild ports, violating bipartite structure"))
+    end
+
+    b_rows = flip_b ? b.col_species : b.row_species
+    b_cols = flip_b ? b.row_species : b.col_species
+    b_W = flip_b ? Matrix{Float64}(transpose(b.weights)) : b.weights
+    r_idx_b_eff = Dict(nm => i for (i, nm) in enumerate(b_rows))
+    c_idx_b_eff = Dict(nm => j for (j, nm) in enumerate(b_cols))
+
+    row_pairs = Tuple{Int,Int}[]
+    col_pairs = Tuple{Int,Int}[]
+    for k in eachindex(a.right_ports)
+        pa = a.right_ports[k]
+        pb = b.left_ports[k]
+        if haskey(r_idx_a, pa)
+            push!(row_pairs, (r_idx_a[pa], r_idx_b_eff[pb]))
+        else
+            push!(col_pairs, (c_idx_a[pa], c_idx_b_eff[pb]))
+        end
+    end
+
+    taken = Set{Symbol}()
+    new_rows, map_ra, map_rb = _quotient_partition(a.row_species, b_rows, row_pairs, taken)
+    new_cols, map_ca, map_cb = _quotient_partition(a.col_species, b_cols, col_pairs, taken)
+
+    W_new = zeros(Float64, length(new_rows), length(new_cols))
+    for i in axes(a.weights, 1), j in axes(a.weights, 2)
+        W_new[map_ra[i], map_ca[j]] += a.weights[i, j]
+    end
+    for i in axes(b_W, 1), j in axes(b_W, 2)
+        W_new[map_rb[i], map_cb[j]] += b_W[i, j]
+    end
+
+    mapped_left = Symbol[haskey(r_idx_a, p) ? new_rows[map_ra[r_idx_a[p]]] :
+                         new_cols[map_ca[c_idx_a[p]]] for p in a.left_ports]
+    mapped_right = Symbol[haskey(r_idx_b_eff, p) ? new_rows[map_rb[r_idx_b_eff[p]]] :
+                          new_cols[map_cb[c_idx_b_eff[p]]] for p in b.right_ports]
+    return open_bipartite_cospan(Symbol(a.name, :_, b.name), W_new, new_rows, new_cols;
+                                 left=mapped_left, right=mapped_right,
+                                 row_guild=a.row_guild, col_guild=a.col_guild)
+end
+
+function otimes(a::OpenBipartiteCospan, b::OpenBipartiteCospan)
+    taken = Set{Symbol}(vcat(a.row_species, a.col_species))
+    b_map = Dict{Symbol,Symbol}()
+    function disambig(nm::Symbol)
+        cand = nm
+        k = 2
+        while cand in taken
+            cand = Symbol(nm, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        b_map[nm] = cand
+        return cand
+    end
+    b_rows = Symbol[disambig(nm) for nm in b.row_species]
+    b_cols = Symbol[disambig(nm) for nm in b.col_species]
+    Ra, Ca = size(a.weights)
+    Rb, Cb = size(b.weights)
+    W_new = zeros(Float64, Ra + Rb, Ca + Cb)
+    W_new[1:Ra, 1:Ca] .= a.weights
+    W_new[(Ra + 1):(Ra + Rb), (Ca + 1):(Ca + Cb)] .= b.weights
+    new_rows = vcat(a.row_species, b_rows)
+    new_cols = vcat(a.col_species, b_cols)
+    new_left = vcat(a.left_ports, [b_map[p] for p in b.left_ports])
+    new_right = vcat(a.right_ports, [b_map[p] for p in b.right_ports])
+    return open_bipartite_cospan(Symbol(a.name, :_x_, b.name), W_new, new_rows, new_cols;
+                                 left=new_left, right=new_right,
+                                 row_guild=a.row_guild, col_guild=a.col_guild)
+end
+
+"""
+    barber_modularity_audit(W::AbstractMatrix{<:Real}, row_modules, col_modules; atol=...) -> NamedTuple
+    barber_modularity_audit(c::OpenBipartiteCospan, row_modules, col_modules; atol=1e-12) -> NamedTuple
+
+Audit Barber's (2007) bipartite null-model balance (`∑_j B_{ij} = 0`, `∑_i B_{ij} = 0`,
+`∑_{i,j} B_{ij} = 0`), trivial single-module modularity (`Q_B = 0`), and exact modularity
+bounds (`-1 ≤ Q_B ≤ 1`) for matrix `W` or [`OpenBipartiteCospan`](@ref) `c`. Preserves exact
+`Rational{BigInt}` arithmetic when given `Integer` or `Rational` entries.
+"""
+function barber_modularity_audit(W::AbstractMatrix{T},
+                                 row_modules::AbstractVector{<:Integer},
+                                 col_modules::AbstractVector{<:Integer};
+                                 atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-12) where {T<:Real}
+    R, C = size(W)
+    (R > 0 && C > 0) || throw(ArgumentError("matrix must be non-empty"))
+    length(row_modules) == R ||
+        throw(ArgumentError("row_modules length $(length(row_modules)) != $R"))
+    length(col_modules) == C ||
+        throw(ArgumentError("col_modules length $(length(col_modules)) != $C"))
+    S = (T <: Rational || T <: Integer) ? Rational{BigInt} : Float64
+    M = S[S(W[i, j]) for i in 1:R, j in 1:C]
+    all(>=(zero(S)), M) || throw(ArgumentError("bipartite weights must be non-negative"))
+    m = sum(M)
+    m > zero(S) ||
+        throw(ArgumentError("total bipartite interaction weight must be positive"))
+    rs = S[sum(M[i, :]) for i in 1:R]
+    cs = S[sum(M[:, j]) for j in 1:C]
+    B = S[M[i, j] - (rs[i] * cs[j]) / m for i in 1:R, j in 1:C]
+    max_row_err = maximum(abs(sum(B[i, :])) for i in 1:R)
+    max_col_err = maximum(abs(sum(B[:, j])) for j in 1:C)
+    tot_err = abs(sum(B))
+    acc = zero(S)
+    for i in 1:R, j in 1:C
+        row_modules[i] == col_modules[j] && (acc += B[i, j])
+    end
+    Q_B = acc / m
+    trivial_Q = sum(B) / m
+    null_ok = (max_row_err <= atol) && (max_col_err <= atol) && (tot_err <= atol)
+    bounds_ok = (-one(S) - atol <= Q_B <= one(S) + atol)
+    return (total_weight=m, barber_matrix=B, modularity=Q_B,
+            max_row_sum_err=max_row_err, max_col_sum_err=max_col_err,
+            total_sum_err=tot_err, trivial_modularity=trivial_Q,
+            null_balanced=null_ok, in_bounds=bounds_ok)
+end
+
+function barber_modularity_audit(c::OpenBipartiteCospan,
+                                 row_modules::AbstractVector{<:Integer},
+                                 col_modules::AbstractVector{<:Integer};
+                                 atol::Real=1e-12)
+    return barber_modularity_audit(c.weights, row_modules, col_modules; atol=atol)
+end
+
+"""
+    mutualistic_feasibility_cone(M::AbstractMatrix{<:Real}; r=nothing, atol=1e-10) -> NamedTuple
+    mutualistic_feasibility_cone(c::OpenBipartiteCospan; beta_intra=1.0, beta_inter=0.1,
+                                 gamma0=0.2, delta=0.5, alpha=nothing) -> NamedTuple
+    mutualistic_feasibility_cone(x; kwargs...) -> NamedTuple
+
+Extract the linear mutualistic feasibility cone `{r | ∃ x > 0, (-M) x = r}` spanned by the
+columns of `V = -M`, compute the unit cone centroid, verify linear feasibility `x* = -M⁻¹ r > 0`
+and positive conic closure, or delegate to `BipartiteEcologicalNetworks.mutualistic_feasibility_domain`
+when called on a `MutualisticModel`, `MutualisticODEParams`, or `AbstractBipartiteNetwork`
+(requires `using BipartiteEcologicalNetworks`).
+"""
+function mutualistic_feasibility_cone(M::AbstractMatrix{<:Real};
+                                      r::Union{Nothing,AbstractVector{<:Real}}=nothing,
+                                      atol::Real=1e-10)
+    S, S2 = size(M)
+    (S > 0 && S == S2) ||
+        throw(ArgumentError("effective matrix M must be non-empty square"))
+    Mf = Matrix{Float64}(M)
+    V = -Mf
+    V_hat = similar(V)
+    for j in 1:S
+        nj = norm(@view V[:, j])
+        V_hat[:, j] = nj > atol ? V[:, j] ./ nj : zeros(Float64, S)
+    end
+    c_raw = vec(sum(V_hat; dims=2))
+    cn = norm(c_raw)
+    centroid = cn > atol ? c_raw ./ cn : zeros(Float64, S)
+    r_vec = r === nothing ? centroid : Float64.(collect(r))
+    length(r_vec) == S || throw(ArgumentError("r length $(length(r_vec)) != $S"))
+    F = lu(Mf; check=false)
+    x_eq = issuccess(F) ? -(F \ r_vec) : fill(NaN, S)
+    feas = issuccess(F) && all(>(Float64(atol)), x_eq)
+    dyn_stable = all(ev -> real(ev) < -Float64(atol), eigvals(Mf))
+    return (spanning_vectors=V, normalized_generators=V_hat, centroid=centroid,
+            equilibrium=x_eq, is_feasible_linear=feas, is_dynamically_stable=dyn_stable,
+            effective_matrix=Mf)
+end
+
+function mutualistic_feasibility_cone(c::OpenBipartiteCospan;
+                                      beta_intra::Real=1.0, beta_inter::Real=0.1,
+                                      gamma0::Real=0.2, delta::Real=0.5,
+                                      alpha::Union{Nothing,AbstractVector{<:Real}}=nothing)
+    R, C = size(c.weights)
+    S = R + C
+    M = zeros(Float64, S, S)
+    for i in 1:R, k in 1:R
+        M[i, k] = -(i == k ? Float64(beta_intra) : Float64(beta_inter))
+    end
+    for j in 1:C, l in 1:C
+        M[R + j, R + l] = -(j == l ? Float64(beta_intra) : Float64(beta_inter))
+    end
+    rdeg = [count(>(0.0), view(c.weights, i, :)) for i in 1:R]
+    cdeg = [count(>(0.0), view(c.weights, :, j)) for j in 1:C]
+    nz = filter(>(0.0), vec(c.weights))
+    scale = isempty(nz) ? 1.0 : (sum(nz) / length(nz))
+    for i in 1:R, j in 1:C
+        if c.weights[i, j] > 0.0
+            w_eff = c.weights[i, j] / scale
+            M[i, R + j] = Float64(gamma0) * w_eff / (max(rdeg[i], 1)^Float64(delta))
+            M[R + j, i] = Float64(gamma0) * w_eff / (max(cdeg[j], 1)^Float64(delta))
+        end
+    end
+    r_vec = alpha === nothing ? ones(Float64, S) : alpha
+    return mutualistic_feasibility_cone(M; r=r_vec)
+end
+
+function mutualistic_feasibility_cone(x; kwargs...)
+    ext = _require_ext(:CategoricalEcologyBipartiteNetworksExt,
+                       :mutualistic_feasibility_cone, :BipartiteEcologicalNetworks)
+    return ext._mutualistic_feasibility_cone_impl(x; kwargs...)
 end

@@ -293,3 +293,304 @@ function total_pipeline_error(p::EcologicalPipeline)
     isempty(p.bounds) && return 0.0
     return compose_coarsening_bounds(p.bounds).error_bound
 end
+
+# ----------------------------------------------------------------------------
+# 6. BottleneckRetentionMonoid & DirectionalAdaptiveFunctor (EffectivePopulationSize)
+# ----------------------------------------------------------------------------
+
+"""
+    BottleneckRetentionMonoid{T<:Real}
+
+Monoidal homomorphism from per-generation effective population size sequences
+`ne_values::Vector{T}` (with `ploidy ≥ 1` and every `N_e(t) > 1 / ploidy`) to exact
+cumulative neutral variance retention `Q_T = ∏_t (1 - 1 / (ploidy * N_e(t)))`.
+
+Supports free-monoid identity `munit(BottleneckRetentionMonoid; ploidy)`, trajectory
+concatenation `compose` (`⋅`) obeying `Q(xs ++ ys) = Q(xs) * Q(ys)`, exact harmonic mean
+[`harmonic_effective_size`](@ref), exact equivalent constant effective size
+[`exact_effective_size`](@ref), and AM-GM bottleneck bound verification
+[`check_bottleneck_bound`](@ref) (`N_e^(T),exact ≤ N_e^(T),harmonic`, proved in Lean 4 in
+`Finite/EffectivePopulationSize.lean`).
+"""
+struct BottleneckRetentionMonoid{T<:Real}
+    ne_values::Vector{T}
+    ploidy::Int
+    name::Symbol
+    function BottleneckRetentionMonoid{T}(ne_values::AbstractVector{<:Real};
+                                          ploidy::Integer=2,
+                                          name::Symbol=:bottleneck) where {T<:Real}
+        p = Int(ploidy)
+        p >= 1 || throw(ArgumentError("ploidy must be >= 1, got $p"))
+        vals = T[T(x) for x in ne_values]
+        for (t, v) in enumerate(vals)
+            ok = if T <: Rational || T <: Integer
+                Rational{BigInt}(v) > Rational{BigInt}(1, p)
+            else
+                isfinite(Float64(v)) && Float64(v) > 1.0 / p
+            end
+            ok ||
+                throw(ArgumentError("ne_values[$t] = $v must exceed 1 / ploidy = $(1 // p)"))
+        end
+        return new{T}(vals, p, name)
+    end
+end
+
+function BottleneckRetentionMonoid(ne_values::AbstractVector{T};
+                                   ploidy::Integer=2,
+                                   name::Symbol=:bottleneck) where {T<:Real}
+    return BottleneckRetentionMonoid{T}(ne_values; ploidy=ploidy, name=name)
+end
+
+Base.length(m::BottleneckRetentionMonoid) = length(m.ne_values)
+Base.isempty(m::BottleneckRetentionMonoid) = isempty(m.ne_values)
+
+function munit(::Type{BottleneckRetentionMonoid{T}}; ploidy::Integer=2) where {T<:Real}
+    return BottleneckRetentionMonoid{T}(T[]; ploidy=ploidy, name=:munit_bottleneck)
+end
+
+function munit(::Type{BottleneckRetentionMonoid}; ploidy::Integer=2)
+    return munit(BottleneckRetentionMonoid{Float64}; ploidy=ploidy)
+end
+
+function compose(a::BottleneckRetentionMonoid{T1},
+                 b::BottleneckRetentionMonoid{T2}) where {T1<:Real,T2<:Real}
+    a.ploidy == b.ploidy ||
+        throw(CospanInterfaceError(:compose,
+                                   "ploidy mismatch: $(a.ploidy) != $(b.ploidy)"))
+    T = promote_type(T1, T2)
+    return BottleneckRetentionMonoid{T}(vcat(T.(a.ne_values), T.(b.ne_values));
+                                        ploidy=a.ploidy,
+                                        name=Symbol(a.name, :_, b.name))
+end
+
+(⋅)(a::BottleneckRetentionMonoid, b::BottleneckRetentionMonoid) = compose(a, b)
+
+"""
+    cumulative_retention(m::BottleneckRetentionMonoid)
+
+Evaluate exact cumulative neutral genetic variance retention
+`Q_T = ∏_t (1 - 1 / (ploidy * N_e(t)))` (returns `1` for an empty sequence). Preserves exact
+`Rational{BigInt}` arithmetic when `m.ne_values` contains integers or rationals.
+"""
+function cumulative_retention(m::BottleneckRetentionMonoid{T}) where {T<:Real}
+    if T <: Rational || T <: Integer
+        p = BigInt(m.ploidy)
+        acc = one(Rational{BigInt})
+        for n in m.ne_values
+            q = Rational{BigInt}(n)
+            acc *= one(Rational{BigInt}) - one(Rational{BigInt}) / (p * q)
+        end
+        return acc
+    else
+        p = Float64(m.ploidy)
+        acc = 1.0
+        for n in m.ne_values
+            acc *= 1.0 - 1.0 / (p * Float64(n))
+        end
+        return acc
+    end
+end
+
+"""
+    harmonic_effective_size(m::BottleneckRetentionMonoid)
+
+Compute the classical harmonic-mean effective population size
+`N_harm = T / ∑_t (1 / N_e(t))`. Preserves exact `Rational{BigInt}` arithmetic when
+`m.ne_values` contains integers or rationals.
+"""
+function harmonic_effective_size(m::BottleneckRetentionMonoid{T}) where {T<:Real}
+    isempty(m.ne_values) &&
+        throw(ArgumentError("harmonic_effective_size requires a non-empty trajectory"))
+    if T <: Rational || T <: Integer
+        inv_sum = sum(one(Rational{BigInt}) / Rational{BigInt}(n) for n in m.ne_values)
+        return Rational{BigInt}(length(m.ne_values)) / inv_sum
+    else
+        inv_sum = sum(1.0 / Float64(n) for n in m.ne_values)
+        return length(m.ne_values) / inv_sum
+    end
+end
+
+"""
+    exact_effective_size(m::BottleneckRetentionMonoid) -> Float64
+
+Compute the exact multi-generation equivalent constant effective size
+`N_e^(T),exact = 1 / (ploidy * (1 - Q_T^(1/T)))`.
+"""
+function exact_effective_size(m::BottleneckRetentionMonoid)
+    isempty(m.ne_values) &&
+        throw(ArgumentError("exact_effective_size requires a non-empty trajectory"))
+    T = length(m.ne_values)
+    q = Float64(cumulative_retention(m))
+    per_gen = q^(1.0 / T)
+    return per_gen >= 1.0 ? Inf : 1.0 / (m.ploidy * (1.0 - per_gen))
+end
+
+"""
+    check_bottleneck_bound(m::BottleneckRetentionMonoid; atol=...) -> NamedTuple
+
+Verify the exact bottleneck AM-GM inequality `Q_T ≤ (1 - 1 / (ploidy * N_harm))^T` and its
+equivalent effective-size ordering `N_e^(T),exact ≤ N_e^(T),harmonic`.
+"""
+function check_bottleneck_bound(m::BottleneckRetentionMonoid{T};
+                                atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-12) where {T<:Real}
+    isempty(m.ne_values) &&
+        throw(ArgumentError("check_bottleneck_bound requires a non-empty trajectory"))
+    Q_T = cumulative_retention(m)
+    ne_harm = harmonic_effective_size(m)
+    len = length(m.ne_values)
+    harm_pow = if T <: Rational || T <: Integer
+        p = BigInt(m.ploidy)
+        (one(Rational{BigInt}) - one(Rational{BigInt}) / (p * ne_harm))^len
+    else
+        (1.0 - 1.0 / (Float64(m.ploidy) * ne_harm))^len
+    end
+    ne_exact = exact_effective_size(m)
+    ret_ok = Q_T <= harm_pow + atol
+    ne_ok = ne_exact <= Float64(ne_harm) + 1e-10
+    return (exact_retention=Q_T, harmonic_ne=ne_harm, harmonic_retention_pow=harm_pow,
+            exact_ne=ne_exact, retention_bound_holds=ret_ok, ne_bound_holds=ne_ok)
+end
+
+"""
+    bottleneck_monoid(ne_values::AbstractVector{<:Real}; ploidy=2, name=:bottleneck) -> BottleneckRetentionMonoid
+    bottleneck_monoid(x; kwargs...) -> BottleneckRetentionMonoid
+
+Construct a [`BottleneckRetentionMonoid`](@ref) directly from a vector of per-generation
+effective sizes, or lift an `EffectivePopulationSize.BottleneckAnalysisResult` or
+`StructuredPopulationSpec` (requires `using EffectivePopulationSize`).
+"""
+function bottleneck_monoid(ne_values::AbstractVector{<:Real};
+                           ploidy::Integer=2, name::Symbol=:bottleneck)
+    return BottleneckRetentionMonoid(ne_values; ploidy=ploidy, name=name)
+end
+
+function bottleneck_monoid(x; kwargs...)
+    ext = _require_ext(:CategoricalEcologyEffectiveSizeExt,
+                       :bottleneck_monoid, :EffectivePopulationSize)
+    return ext._bottleneck_monoid_impl(x; kwargs...)
+end
+
+"""
+    DirectionalAdaptiveFunctor{T<:Real}
+
+Quadratic-form functor representing environment-specific directional additive genetic
+variance `A(E) = βᵀ G β` for a symmetric positive-semidefinite additive genetic covariance
+matrix `G::Matrix{T}` and phenotypic selection gradient `selection_gradient::Vector{T}`.
+
+Matches the Lean 4 formalisation in `Finite/EffectivePopulationSize.lean`
+(`adaptiveVariance_nonneg`, `adaptiveVariance_scale`, `adaptiveVariance_mono_loewner`,
+`adaptiveVariance_scalar_drift`).
+"""
+struct DirectionalAdaptiveFunctor{T<:Real}
+    G::Matrix{T}
+    selection_gradient::Vector{T}
+    trait_names::Vector{Symbol}
+    environment::Symbol
+    name::Symbol
+    function DirectionalAdaptiveFunctor{T}(G::AbstractMatrix{<:Real},
+                                           selection_gradient::AbstractVector{<:Real};
+                                           trait_names::Union{Nothing,
+                                                              AbstractVector{Symbol}}=nothing,
+                                           environment::Symbol=:default,
+                                           name::Symbol=:adaptive_functor,
+                                           atol::Real=1e-9) where {T<:Real}
+        k, k2 = size(G)
+        (k >= 1 && k == k2) ||
+            throw(ArgumentError("G must be a non-empty square matrix, got ($k, $k2)"))
+        length(selection_gradient) == k ||
+            throw(ArgumentError("selection_gradient length $(length(selection_gradient)) != $k"))
+        Gm = Matrix{T}(G)
+        Gf = Float64.(Gm)
+        maximum(abs.(Gf .- transpose(Gf))) <= Float64(atol) ||
+            throw(ArgumentError("G must be symmetric within tolerance $atol"))
+        lam_min = eigmin(Symmetric(0.5 .* (Gf .+ transpose(Gf))))
+        lam_min >= -Float64(atol) ||
+            throw(ArgumentError("G must be positive semidefinite (min eigenvalue $lam_min)"))
+        beta = T[T(x) for x in selection_gradient]
+        tnames = trait_names === nothing ? [Symbol("trait_$i") for i in 1:k] :
+                 collect(Symbol, trait_names)
+        length(tnames) == k ||
+            throw(ArgumentError("trait_names length $(length(tnames)) != $k"))
+        return new{T}(Gm, beta, tnames, environment, name)
+    end
+end
+
+function DirectionalAdaptiveFunctor(G::AbstractMatrix{T},
+                                    selection_gradient::AbstractVector{<:Real};
+                                    kwargs...) where {T<:Real}
+    return DirectionalAdaptiveFunctor{T}(G, selection_gradient; kwargs...)
+end
+
+"""
+    directional_adaptive_variance(F::DirectionalAdaptiveFunctor; beta=F.selection_gradient)
+    directional_adaptive_variance(G::AbstractMatrix{<:Real}, beta::AbstractVector{<:Real})
+
+Evaluate the directional adaptive genetic variance quadratic form `A(E) = βᵀ G β`. Preserves
+exact `Rational{BigInt}` arithmetic when inputs are integers or rationals.
+"""
+function directional_adaptive_variance(G::AbstractMatrix{T1},
+                                       beta::AbstractVector{T2}) where {T1<:Real,T2<:Real}
+    k, k2 = size(G)
+    k == k2 || throw(ArgumentError("G must be square, got ($k, $k2)"))
+    length(beta) == k || throw(ArgumentError("beta length $(length(beta)) != $k"))
+    S = (T1 <: Rational || T1 <: Integer) && (T2 <: Rational || T2 <: Integer) ?
+        Rational{BigInt} : Float64
+    acc = zero(S)
+    for i in 1:k, j in 1:k
+        acc += S(beta[i]) * S(G[i, j]) * S(beta[j])
+    end
+    return acc
+end
+
+function directional_adaptive_variance(F::DirectionalAdaptiveFunctor;
+                                       beta::AbstractVector{<:Real}=F.selection_gradient)
+    return directional_adaptive_variance(F.G, beta)
+end
+
+"""
+    check_loewner_drift(F_before::DirectionalAdaptiveFunctor,
+                        F_after::DirectionalAdaptiveFunctor; atol=1e-9) -> NamedTuple
+
+Verify Loewner-order covariance drift shrinkage `G_after ⪯ G_before` (`G_before - G_after`
+is positive semidefinite) and directional adaptive-variance monotonicity
+`A(G_after, β) ≤ A(G_before, β)`, also checking whether drift is isotropic scalar shrinkage
+`G_after ≈ r * G_before`.
+"""
+function check_loewner_drift(F_before::DirectionalAdaptiveFunctor,
+                             F_after::DirectionalAdaptiveFunctor;
+                             atol::Real=1e-9)
+    size(F_before.G) == size(F_after.G) ||
+        throw(ArgumentError("covariance matrices must have matching dimensions"))
+    D = Float64.(F_before.G) .- Float64.(F_after.G)
+    lam_min = eigmin(Symmetric(0.5 .* (D .+ transpose(D))))
+    loewner_ok = lam_min >= -Float64(atol)
+    a_before = directional_adaptive_variance(F_before)
+    a_after = directional_adaptive_variance(F_after; beta=F_before.selection_gradient)
+    ratio = Float64(a_before) > 0.0 ? Float64(a_after) / Float64(a_before) : NaN
+    mono_ok = Float64(a_after) <= Float64(a_before) + Float64(atol)
+    is_scalar = isfinite(ratio) &&
+                maximum(abs.(Float64.(F_after.G) .- ratio .* Float64.(F_before.G))) <=
+                Float64(atol)
+    return (adaptive_variance_before=a_before, adaptive_variance_after=a_after,
+            retention_ratio=ratio, min_diff_eigenvalue=Float64(lam_min),
+            loewner_psd=loewner_ok, adaptive_monotone=mono_ok,
+            is_scalar_drift=is_scalar)
+end
+
+"""
+    as_adaptive_functor(G::AbstractMatrix{<:Real}, beta::AbstractVector{<:Real}; kwargs...) -> DirectionalAdaptiveFunctor
+    as_adaptive_functor(spec; kwargs...) -> DirectionalAdaptiveFunctor
+
+Construct a [`DirectionalAdaptiveFunctor`](@ref) directly from `(G, beta)`, or lift an
+`EffectivePopulationSize.GeneticCovarianceSpec` (requires `using EffectivePopulationSize`).
+"""
+function as_adaptive_functor(G::AbstractMatrix{<:Real},
+                             beta::AbstractVector{<:Real}; kwargs...)
+    return DirectionalAdaptiveFunctor(G, beta; kwargs...)
+end
+
+function as_adaptive_functor(spec; kwargs...)
+    ext = _require_ext(:CategoricalEcologyEffectiveSizeExt,
+                       :as_adaptive_functor, :EffectivePopulationSize)
+    return ext._as_adaptive_functor_impl(spec; kwargs...)
+end

@@ -21,9 +21,20 @@ on `[propext, Classical.choice, Quot.sound]`):
    `DecisionAnalysisProofs` to prove Blackwell garbling dominance for monitoring protocols
    (including 3-level eDNA degradation and parallel-sensor dominance) and Weitzman
    declining-discount super-multiplicativity.
+5. `Finite/EffectivePopulationSize.lean` — Monoidal cumulative variance retention
+   homomorphism (`Q(xs ++ ys) = Q(xs) * Q(ys)`), exact AM-GM bottleneck upper bound
+   `Q_T ≤ (1 - 1 / (ploidy * N_harm))^T`, and directional adaptive-variance quadratic form
+   properties (PSD nonnegativity, quadratic scaling, Loewner monotonicity, and scalar-drift
+   direction independence).
+6. `Finite/BipartiteNetworks.lean` — Barber bipartite modularity null-model balance
+   (identically zero row, column, and total sums), trivial single-module `Q_B = 0`, exact
+   bounds `-1 ≤ Q_B ≤ 1`, mutualistic feasibility cone conic/convex closure, and binary
+   NODF pairwise bounds.
 
-Six exact rational JSON exporters pair directly with `lake exe check_certificate`:
+Eight exact rational JSON exporters pair directly with `lake exe check_certificate`:
 [`export_vcg_certificate`](@ref), [`export_shapley_core_certificate`](@ref),
 [`export_faith_pd_certificate`](@ref), [`export_mtt_monotonicity_certificate`](@ref),
-[`export_pooling_bayesianity_certificate`](@ref), and
-[`export_blackwell_monitoring_certificate`](@ref).
+[`export_pooling_bayesianity_certificate`](@ref),
+[`export_blackwell_monitoring_certificate`](@ref),
+[`export_bottleneck_ne_certificate`](@ref), and
+[`export_bipartite_modularity_certificate`](@ref).

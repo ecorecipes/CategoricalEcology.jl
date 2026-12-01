@@ -18,6 +18,10 @@ const MTT_MONOTONICITY_CERTIFICATE_SCHEMA = "mtt-monotonicity-certificate/1"
 const POOLING_BAYESIANITY_CERTIFICATE_SCHEMA = "pooling-bayesianity-certificate/1"
 """Schema identifier `"blackwell-monitoring-certificate/1"` for Blackwell monitoring garbling certificates."""
 const BLACKWELL_MONITORING_CERTIFICATE_SCHEMA = "blackwell-monitoring-certificate/1"
+"""Schema identifier `"bottleneck-ne-bound/1"` for temporal bottleneck `N_e` AM-GM bound certificates."""
+const BOTTLENECK_NE_CERTIFICATE_SCHEMA = "bottleneck-ne-bound/1"
+"""Schema identifier `"bipartite-modularity-null/1"` for Barber bipartite modularity null-model certificates."""
+const BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA = "bipartite-modularity-null/1"
 
 function _to_exact_rat(x::Real, what::AbstractString)
     if x isa Integer
@@ -401,4 +405,136 @@ function export_blackwell_monitoring_certificate(dest,
                    "coarse" => [[_rat_str(C[i, j]) for j in 1:ns] for i in 1:ny_c],
                    "garbling" => [[_rat_str(G[i, j]) for j in 1:ny_f] for i in 1:ny_c])
     return _write_cert_json(dest, payload)
+end
+
+# 7. Temporal bottleneck N_e AM-GM bound certificate (`bottleneck-ne-bound/1`)
+"""
+    export_bottleneck_ne_certificate(dest, ne_values; ploidy=2)
+    export_bottleneck_ne_certificate(dest, m::BottleneckRetentionMonoid)
+
+Verify and export an exact rational `"bottleneck-ne-bound/1"` certificate witnessing that
+exact cumulative genetic variance retention `Q_T = ∏_t (1 - 1 / (ploidy * N_e(t)))` lies in
+`(0, 1]` and satisfies `Q_T ≤ (1 - 1 / (ploidy * N_harm))^T` (equivalently
+`N_e^(T),exact ≤ N_e^(T),harmonic` by
+`CategoricalEcologyProofs.Certificate.RawBottleneckNeBound.accepts_sound`).
+"""
+function export_bottleneck_ne_certificate(dest,
+                                          ne_values::AbstractVector{<:Real};
+                                          ploidy::Integer=2)
+    p = Int(ploidy)
+    p >= 1 || throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                                               "ploidy must be >= 1, got $p"))
+    isempty(ne_values) &&
+        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                                         "ne_values must be non-empty"))
+    nes = [_to_exact_rat(x, "ne_values") for x in ne_values]
+    inv_p = Rational{BigInt}(1, p)
+    for (t, n) in enumerate(nes)
+        n > inv_p || throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                                                      "ne_values[$t] = $n must exceed 1 / ploidy = $inv_p"))
+    end
+    T = length(nes)
+    p_big = BigInt(p)
+    Q_T = prod(one(Rational{BigInt}) - one(Rational{BigInt}) / (p_big * n) for n in nes)
+    inv_sum = sum(one(Rational{BigInt}) / n for n in nes)
+    ne_harm = Rational{BigInt}(T) / inv_sum
+    harm_pow = (one(Rational{BigInt}) - one(Rational{BigInt}) / (p_big * ne_harm))^T
+    (zero(Rational{BigInt}) < Q_T <= one(Rational{BigInt})) ||
+        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                                         "exact_retention $Q_T outside (0, 1]"))
+    Q_T <= harm_pow ||
+        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                                         "bottleneck AM-GM inequality violated: $Q_T > $harm_pow"))
+    payload = Dict("schema" => BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                   "ploidy" => p,
+                   "ne_values" => [_rat_str(n) for n in nes],
+                   "exact_retention" => _rat_str(Q_T),
+                   "harmonic_ne" => _rat_str(ne_harm),
+                   "harmonic_retention_pow" => _rat_str(harm_pow))
+    return _write_cert_json(dest, payload)
+end
+
+function export_bottleneck_ne_certificate(dest, m::BottleneckRetentionMonoid)
+    return export_bottleneck_ne_certificate(dest, m.ne_values; ploidy=m.ploidy)
+end
+
+# 8. Barber bipartite modularity null-model certificate (`bipartite-modularity-null/1`)
+"""
+    export_bipartite_modularity_certificate(dest, A, row_modules, col_modules)
+    export_bipartite_modularity_certificate(dest, c::OpenBipartiteCospan, row_modules,
+                                            col_modules; denominator_limit=10_000)
+
+Verify and export an exact rational `"bipartite-modularity-null/1"` certificate certifying
+Barber's (2007) bipartite modularity matrix null-model balance (`∑_j B_{ij} = 0`,
+`∑_i B_{ij} = 0`, `∑_{i,j} B_{ij} = 0`), trivial single-module modularity `Q_B = 0`, and
+exact modularity bounds `-1 ≤ Q_B ≤ 1` (by
+`CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound`).
+"""
+function export_bipartite_modularity_certificate(dest,
+                                                 A::AbstractMatrix{<:Real},
+                                                 row_modules::AbstractVector{<:Integer},
+                                                 col_modules::AbstractVector{<:Integer})
+    R, C = size(A)
+    (R > 0 && C > 0) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "matrix A must be non-empty"))
+    (length(row_modules) == R && length(col_modules) == C) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "module vector lengths ($(length(row_modules)), $(length(col_modules))) != ($R, $C)"))
+    rm = Int.(collect(row_modules))
+    cm = Int.(collect(col_modules))
+    (all(>=(0), rm) && all(>=(0), cm)) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "module labels must be non-negative integers"))
+    M = [_to_exact_rat(A[i, j], "matrix") for i in 1:R, j in 1:C]
+    all(>=(zero(Rational{BigInt})), M) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "matrix entries must be non-negative"))
+    m = sum(M)
+    m > zero(Rational{BigInt}) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "total interaction weight m must be strictly positive"))
+    k = [sum(M[i, :]) for i in 1:R]
+    d = [sum(M[:, j]) for j in 1:C]
+    B = [M[i, j] - (k[i] * d[j]) / m for i in 1:R, j in 1:C]
+    for i in 1:R
+        sum(B[i, :]) == 0 ||
+            throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                             "row $i Barber null-model sum is non-zero"))
+    end
+    for j in 1:C
+        sum(B[:, j]) == 0 ||
+            throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                             "column $j Barber null-model sum is non-zero"))
+    end
+    sum(B) == 0 ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "total Barber null-model sum is non-zero"))
+    acc = zero(Rational{BigInt})
+    for i in 1:R, j in 1:C
+        rm[i] == cm[j] && (acc += B[i, j])
+    end
+    Q_B = acc / m
+    (-one(Rational{BigInt}) <= Q_B <= one(Rational{BigInt})) ||
+        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                                         "modularity $Q_B outside [-1, 1]"))
+    payload = Dict("schema" => BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                   "matrix" => [[_rat_str(M[i, j]) for j in 1:C] for i in 1:R],
+                   "row_modules" => rm,
+                   "col_modules" => cm,
+                   "total_weight" => _rat_str(m),
+                   "modularity" => _rat_str(Q_B))
+    return _write_cert_json(dest, payload)
+end
+
+function export_bipartite_modularity_certificate(dest,
+                                                 c::OpenBipartiteCospan,
+                                                 row_modules::AbstractVector{<:Integer},
+                                                 col_modules::AbstractVector{<:Integer};
+                                                 denominator_limit::Integer=10_000)
+    tol = 1.0 / Float64(denominator_limit)
+    R, C = size(c.weights)
+    M = Rational{BigInt}[rationalize(BigInt, c.weights[i, j]; tol=tol)
+                         for i in 1:R, j in 1:C]
+    return export_bipartite_modularity_certificate(dest, M, row_modules, col_modules)
 end

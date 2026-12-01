@@ -14,7 +14,7 @@ wildfire MTT travel times, dendritic river passabilities, causal DAG paths) via
 [`tropical_closure`](@ref), Leinster's [`change_of_base`](@ref), and
 [`enriched_magnitude`](@ref).
 
-## Polymatroids, Spatial Presheaves, Belief Coalgebras & Pipelines
+## Polymatroids, Spatial Presheaves, Belief Coalgebras, Retention Monoids & Pipelines
 
 - [`PolymatroidFunctor`](@ref) / [`as_polymatroid`](@ref): exact Faith's PD polymatroid
   submodularity (`BiodiversityMetrics.PhyloTree`).
@@ -22,5 +22,9 @@ wildfire MTT travel times, dendritic river passabilities, causal DAG paths) via
   restriction naturality of species distribution predictions (`EcologicalDistributionModels`).
 - [`BeliefCoalgebra`](@ref) / [`bellman_lens`](@ref): Bayesian belief coalgebras and
   stochastic Bellman lenses (`AdaptiveManagement`).
+- [`BottleneckRetentionMonoid`](@ref) / [`bottleneck_monoid`](@ref): monoidal cumulative
+  variance retention homomorphism (`Q(xs ++ ys) = Q(xs) * Q(ys)`) and AM-GM bottleneck bound
+  ([`check_bottleneck_bound`](@ref)), paired with [`DirectionalAdaptiveFunctor`](@ref) /
+  [`as_adaptive_functor`](@ref) and [`check_loewner_drift`](@ref) (`EffectivePopulationSize`).
 - [`EcologicalPipeline`](@ref) / [`compose_coarsening_bounds`](@ref): associative
   cross-scale coarsening-bound and provenance composition (`ResilienceCore`).

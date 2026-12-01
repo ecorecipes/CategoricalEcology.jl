@@ -131,4 +131,73 @@ using JSON
                                                                                         C,
                                                                                         F)
     end
+
+    @testset "7. bottleneck-ne-bound/1" begin
+        nes = Rational{Int}[50 // 1, 10 // 1, 50 // 1]
+        txt = export_bottleneck_ne_certificate(nothing, nes; ploidy=2)
+        parsed = JSON.parse(txt)
+        @test parsed["schema"] == BOTTLENECK_NE_CERTIFICATE_SCHEMA
+        @test parsed["ploidy"] == 2
+        @test parsed["exact_retention"] == "186219/200000"
+        @test parsed["harmonic_ne"] == "150/7"
+        @test parsed["harmonic_retention_pow"] == "25153757/27000000"
+        _check_roundtrip(txt, d -> (d["exact_retention"] = "99/100"))
+        _check_roundtrip(txt, d -> (d["harmonic_ne"] = "20"))
+        _check_roundtrip(txt, d -> (d["ne_values"][2] = "1/2"))
+
+        # Export directly from BottleneckRetentionMonoid
+        m = BottleneckRetentionMonoid(nes; ploidy=2)
+        txt_m = export_bottleneck_ne_certificate(nothing, m)
+        @test JSON.parse(txt_m) == parsed
+
+        # Invalid Ne <= 1/ploidy or floating-point input rejected before export
+        @test_throws CertificateValidationError export_bottleneck_ne_certificate(nothing,
+                                                                                 Rational{Int}[1 // 2];
+                                                                                 ploidy=2)
+        @test_throws CertificateValidationError export_bottleneck_ne_certificate(nothing,
+                                                                                 [50.0,
+                                                                                  10.0];
+                                                                                 ploidy=2)
+    end
+
+    @testset "8. bipartite-modularity-null/1" begin
+        A = Rational{Int}[2//1 1//1 0//1;
+                          1//1 2//1 0//1;
+                          0//1 0//1 3//1]
+        txt = export_bipartite_modularity_certificate(nothing, A, [1, 1, 2], [1, 1, 2])
+        parsed = JSON.parse(txt)
+        @test parsed["schema"] == BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
+        @test parsed["total_weight"] == "9"
+        @test parsed["modularity"] == "4/9"
+        _check_roundtrip(txt, d -> (d["modularity"] = "5/9"))
+        _check_roundtrip(txt, d -> (d["total_weight"] = "10"))
+        _check_roundtrip(txt, d -> (d["matrix"][1][1] = "-1"))
+
+        # Single-module partition certifies exact Q_B = 0
+        txt_triv = export_bipartite_modularity_certificate(nothing, A, [1, 1, 1], [1, 1, 1])
+        @test JSON.parse(txt_triv)["modularity"] == "0"
+        _check_roundtrip(txt_triv, d -> (d["modularity"] = "1/9"))
+
+        # Export from OpenBipartiteCospan
+        c = open_bipartite_cospan(:mod_web, Float64.(A), [:p1, :p2, :p3], [:a1, :a2, :a3])
+        txt_c = export_bipartite_modularity_certificate(nothing, c, [1, 1, 2], [1, 1, 2])
+        @test JSON.parse(txt_c)["modularity"] == "4/9"
+
+        # Invalid zero-weight or negative matrix rejected before export
+        @test_throws CertificateValidationError export_bipartite_modularity_certificate(nothing,
+                                                                                        zeros(Int,
+                                                                                              2,
+                                                                                              2),
+                                                                                        [1,
+                                                                                         1],
+                                                                                        [1,
+                                                                                         1])
+        @test_throws CertificateValidationError export_bipartite_modularity_certificate(nothing,
+                                                                                        Rational{Int}[-1//1 2//1;
+                                                                                                      1//1 1//1],
+                                                                                        [1,
+                                                                                         1],
+                                                                                        [1,
+                                                                                         1])
+    end
 end

@@ -181,6 +181,7 @@ Unified functor lifting a domain object into a [`LawvereCategory`](@ref):
 - `LandscapeConnectivity.ResistanceSurface` / `OpenResistanceNetwork` / `HabitatNetwork`
 - `LandscapeDisturbance.FireLandscape` (asymmetric tropical MTT travel times)
 - `BiodiversityMetrics.PhyloTree` / `DissimilarityMatrix`
+- `EffectivePopulationSize.StructuredPopulationSpec` (directed migration-cost Lawvere category)
 - `OpenResistorCospan` / `OpenFireCospan`
 """
 function as_lawvere_category(c::OpenResistorCospan; name::Symbol=c.name)
@@ -197,7 +198,8 @@ function as_lawvere_category(x; kwargs...)
          (:CategoricalEcologyLandscapeDisturbanceExt, :_handles_lawvere),
          (:CategoricalEcologyBiodiversityMetricsExt, :_handles_lawvere),
          (:CategoricalEcologyBNLearningExt, :_handles_lawvere),
-         (:CategoricalEcologyElicitationExt, :_handles_lawvere))
+         (:CategoricalEcologyElicitationExt, :_handles_lawvere),
+         (:CategoricalEcologyEffectiveSizeExt, :_handles_lawvere))
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && getfield(ext, pred)(x)
             return ext._as_lawvere_impl(x; kwargs...)

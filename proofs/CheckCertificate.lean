@@ -8,6 +8,8 @@ Decides exact rational Wave 5 certificates exported by `CategoricalEcology.jl/sr
 * `"mtt-monotonicity-certificate/1"`
 * `"pooling-bayesianity-certificate/1"`
 * `"blackwell-monitoring-certificate/1"`
+* `"bottleneck-ne-bound/1"`
+* `"bipartite-modularity-null/1"`
 
 Exit codes: 0 = accepted (proved soundness theorem applies), 1 = rejected, 2 = malformed JSON/schema.
 -/
@@ -158,6 +160,38 @@ def runBlackwell (j : Json) : IO UInt32 := do
     IO.println s!"schema: blackwell-monitoring-certificate/1, accepted: {if ok then "yes" else "no"}"
     return if ok then 0 else 1
 
+def runBottleneckNeBound (j : Json) : IO UInt32 := do
+  let parsed : Except String RawBottleneckNeBound := do
+    pure {
+      ploidy := ← natOfJson (← field j "ploidy")
+      neValues := ← ratList (← field j "ne_values")
+      exactRetention := ← ratOfJson (← field j "exact_retention")
+      harmonicNe := ← ratOfJson (← field j "harmonic_ne")
+      harmonicRetentionPow := ← ratOfJson (← field j "harmonic_retention_pow")
+    }
+  match parsed with
+  | .error e => IO.eprintln s!"malformed bottleneck-ne-bound certificate: {e}"; return 2
+  | .ok r =>
+    let ok := checkBottleneckNeBound r
+    IO.println s!"schema: bottleneck-ne-bound/1, generations: {r.neValues.length}, accepted: {if ok then "yes" else "no"}"
+    return if ok then 0 else 1
+
+def runBipartiteModularityNull (j : Json) : IO UInt32 := do
+  let parsed : Except String RawBipartiteModularityNull := do
+    pure {
+      matrix := ← ratMatrix (← field j "matrix")
+      rowModules := ← natList (← field j "row_modules")
+      colModules := ← natList (← field j "col_modules")
+      totalWeight := ← ratOfJson (← field j "total_weight")
+      modularity := ← ratOfJson (← field j "modularity")
+    }
+  match parsed with
+  | .error e => IO.eprintln s!"malformed bipartite-modularity-null certificate: {e}"; return 2
+  | .ok r =>
+    let ok := checkBipartiteModularityNull r
+    IO.println s!"schema: bipartite-modularity-null/1, shape: {r.nRows}x{r.nCols}, accepted: {if ok then "yes" else "no"}"
+    return if ok then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -174,6 +208,8 @@ def main (args : List String) : IO UInt32 := do
         | .ok "mtt-monotonicity-certificate/1" => runMTT j
         | .ok "pooling-bayesianity-certificate/1" => runPooling j
         | .ok "blackwell-monitoring-certificate/1" => runBlackwell j
+        | .ok "bottleneck-ne-bound/1" => runBottleneckNeBound j
+        | .ok "bipartite-modularity-null/1" => runBipartiteModularityNull j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

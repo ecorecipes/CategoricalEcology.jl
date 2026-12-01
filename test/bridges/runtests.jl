@@ -18,8 +18,21 @@ import BayesianNetworkLearning as BNL
 import SocioEcologicalGames as SEG
 import WildlifeEpidemiology as WE
 import PopulationViability as PVA
+import BipartiteEcologicalNetworks as BEN
+import EffectivePopulationSize as EPS
 
-@testset "CategoricalEcology.jl: Live 14-Extension Cross-Ecosystem Bridges" begin
+@testset "CategoricalEcology.jl: Live 16-Extension Cross-Ecosystem Bridges" begin
+    @testset "0. Simultaneous 16-extension zero export clashes" begin
+        all_weakdeps = (LC, LD, CP, EN, BM, EDM, AM, CDA, EM, EE, BNL, SEG, WE, PVA, BEN,
+                        EPS)
+        ce_exports = Set(names(CE))
+        for pkg in all_weakdeps
+            shared = intersect(ce_exports, Set(names(pkg)))
+            for sym in shared
+                @test getfield(CE, sym) === getfield(pkg, sym)
+            end
+        end
+    end
     @testset "1. LandscapeConnectivity: OpenResistorCospan, Kron functoriality & Lawvere" begin
         surf1 = LC.ResistanceSurface([1.0 2.0; 1.5 1.0]; cell_size=1.0)
         surf2 = LC.ResistanceSurface([1.0 1.0; 2.0 1.5]; cell_size=1.0)
@@ -226,5 +239,153 @@ import PopulationViability as PVA
         sf_pva = CE.open_stock_flow_cospan(pva)
         @test sf_pva isa CE.OpenStockFlowCospan
         @test CE.is_mass_conserving(sf_pva)
+    end
+
+    @testset "9. BipartiteEcologicalNetworks: OpenBipartiteCospan, Multilayer, Feasibility & Cert" begin
+        lean_bin = joinpath(@__DIR__, "..", "..", "proofs", ".lake", "build", "bin",
+                            "check_certificate")
+        has_lean_bin = isfile(lean_bin)
+
+        # Binary and weighted bipartite networks -> OpenBipartiteCospan + gluing
+        bin_net = BEN.BipartiteNetwork([true true false; true true false; false false true];
+                                       row_species=["p1", "p2", "p3"],
+                                       col_species=["a1", "a2", "a3"])
+        cb = CE.open_bipartite_cospan(bin_net; name=:bin_web, left=[:p1, :p2, :p3],
+                                      right=[:a1, :a2, :a3])
+        @test cb isa CE.OpenBipartiteCospan
+        @test size(cb.weights) == (3, 3)
+
+        w_net1 = BEN.WeightedBipartiteNetwork([2.0 1.0 0.0; 1.0 2.0 0.0; 0.0 0.0 3.0];
+                                              row_species=["p1", "p2", "p3"],
+                                              col_species=["a1", "a2", "a3"])
+        w_net2 = BEN.WeightedBipartiteNetwork([1.5 0.5; 0.0 2.0];
+                                              row_species=["p4", "p5"],
+                                              col_species=["a3", "a4"])
+        cw1 = CE.open_bipartite_cospan(w_net1; name=:subweb_w, left=[:p1], right=[:a3])
+        cw2 = CE.open_bipartite_cospan(w_net2; name=:subweb_e, left=[:a3], right=[:a4])
+        cw_glued = CE.compose(cw1, cw2)
+        @test cw_glued isa CE.OpenBipartiteCospan
+        @test length(cw_glued.row_species) == 5
+        @test length(cw_glued.col_species) == 4
+        @test sum(cw_glued.weights) ≈ sum(w_net1.weights) + sum(w_net2.weights) atol = 1e-12
+
+        # Barber modularity audit matches BipartiteEcologicalNetworks.bipartite_modularity
+        aud = CE.barber_modularity_audit(cw1, [1, 1, 2], [1, 1, 2])
+        @test aud.null_balanced
+        @test aud.in_bounds
+        @test aud.modularity ≈ BEN.bipartite_modularity(w_net1, [1, 1, 2], [1, 1, 2]) atol = 1e-12
+
+        # MultilayerEcologicalNetwork -> mass-conserving OpenStockFlowCospan
+        sp = ["plant1", "plant2", "bee1", "herb1"]
+        M_mut = [0.0 0.0 0.6 0.0;
+                 0.0 0.0 0.4 0.0;
+                 0.5 0.5 0.0 0.0;
+                 0.0 0.0 0.0 0.0]
+        M_tr = [0.0 0.0 0.0 0.0;
+                0.0 0.0 0.0 0.0;
+                0.0 0.0 0.0 0.0;
+                0.7 0.3 0.0 0.0]
+        ml = BEN.MultilayerEcologicalNetwork(sp, [:mutualistic => M_mut, :trophic => M_tr])
+        sf_ml = CE.open_stock_flow_cospan(ml)
+        @test sf_ml isa CE.OpenStockFlowCospan
+        @test CE.is_mass_conserving(sf_ml)
+        @test length(sf_ml.stock_names) == 4
+
+        # Mutualistic feasibility cone extraction
+        mmod = BEN.MutualisticModel(w_net1; gamma0=0.2, beta_intra=1.0, beta_inter=0.05)
+        cone = CE.mutualistic_feasibility_cone(mmod; n_samples=500)
+        @test cone.is_feasible_linear
+        @test cone.is_dynamically_stable
+        @test 0.0 < cone.omega <= 1.0
+        @test size(cone.spanning_vectors) == (6, 6)
+
+        # Direct exact rational bipartite-modularity-null/1 certificate + Lean round-trip
+        txt_bm = CE.export_bipartite_modularity_certificate(nothing, w_net1, [1, 1, 2],
+                                                            [1, 1, 2])
+        parsed_bm = JSON.parse(txt_bm)
+        @test parsed_bm["schema"] == CE.BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
+        @test parsed_bm["modularity"] == "4/9"
+        txt_bm_auto = CE.export_bipartite_modularity_certificate(nothing, w_net1)
+        @test JSON.parse(txt_bm_auto)["schema"] ==
+              CE.BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
+        if has_lean_bin
+            p = tempname() * ".json"
+            write(p, txt_bm)
+            try
+                @test success(Cmd([lean_bin, p]))
+            finally
+                rm(p; force=true)
+            end
+        end
+    end
+
+    @testset "10. EffectivePopulationSize: BottleneckMonoid, AdaptiveFunctor, Structured & Cert" begin
+        lean_bin = joinpath(@__DIR__, "..", "..", "proofs", ".lake", "build", "bin",
+                            "check_certificate")
+        has_lean_bin = isfile(lean_bin)
+
+        # BottleneckAnalysisResult -> BottleneckRetentionMonoid
+        res_bn = EPS.bottleneck_ne([50.0, 10.0, 50.0]; generation_length=2.0, ploidy=2)
+        bm = CE.bottleneck_monoid(res_bn)
+        @test bm isa CE.BottleneckRetentionMonoid
+        @test CE.cumulative_retention(bm) ≈ res_bn.cumulative_retention atol = 1e-12
+        @test CE.exact_effective_size(bm) ≈ res_bn.exact_estimate.value atol = 1e-10
+        @test CE.harmonic_effective_size(bm) ≈ res_bn.harmonic_estimate.value atol = 1e-10
+        bnd = CE.check_bottleneck_bound(bm)
+        @test bnd.retention_bound_holds
+        @test bnd.ne_bound_holds
+
+        # Monoidal concatenation agrees with joint bottleneck trajectory
+        bm_a = CE.bottleneck_monoid(EPS.bottleneck_ne([50.0, 10.0]; ploidy=2))
+        bm_b = CE.bottleneck_monoid(EPS.bottleneck_ne([50.0]; ploidy=2))
+        @test CE.cumulative_retention(CE.compose(bm_a, bm_b)) ≈
+              CE.cumulative_retention(bm_a) * CE.cumulative_retention(bm_b) atol = 1e-12
+
+        # GeneticCovarianceSpec -> DirectionalAdaptiveFunctor & Loewner scalar drift
+        G0 = [1.0 0.2; 0.2 0.8]
+        G_reps = [0.9 .* G0, 0.9 .* G0]
+        beta = [0.6, -0.4]
+        gspec = EPS.GeneticCovarianceSpec(G0, beta; trait_names=[:t1, :t2],
+                                          environment=:alpine, drift_replicates=G_reps)
+        af = CE.as_adaptive_functor(gspec)
+        @test af isa CE.DirectionalAdaptiveFunctor
+        @test CE.directional_adaptive_variance(af) ≈ EPS.adaptive_variance(gspec) atol = 1e-12
+        ld = CE.check_loewner_drift(gspec)
+        @test ld.loewner_psd
+        @test ld.adaptive_monotone
+        @test ld.is_scalar_drift
+        @test ld.retention_ratio ≈ 0.9 atol = 1e-12
+
+        # StructuredPopulationSpec -> BottleneckRetentionMonoid, OpenStockFlowCospan & LawvereCategory
+        M_mig = [0.85 0.15 0.0;
+                 0.10 0.80 0.10;
+                 0.0 0.20 0.80]
+        sspec = EPS.StructuredPopulationSpec([100.0, 80.0, 120.0], M_mig;
+                                             local_ne=[60.0, 40.0, 80.0], ploidy=2,
+                                             deme_names=[:north, :central, :south])
+        bm_s = CE.bottleneck_monoid(sspec)
+        @test length(bm_s) == 3
+        sf_s = CE.open_stock_flow_cospan(sspec)
+        @test sf_s isa CE.OpenStockFlowCospan
+        @test CE.is_mass_conserving(sf_s)
+        L_s = CE.as_lawvere_category(sspec)
+        @test CE.check_lawvere_axioms(L_s).all_pass
+        @test isfinite(L_s.dist[1, 3]) # connected via :central
+
+        # Direct exact rational bottleneck-ne-bound/1 certificate + Lean round-trip
+        txt_ne = CE.export_bottleneck_ne_certificate(nothing, res_bn)
+        parsed_ne = JSON.parse(txt_ne)
+        @test parsed_ne["schema"] == CE.BOTTLENECK_NE_CERTIFICATE_SCHEMA
+        @test parsed_ne["exact_retention"] == "186219/200000"
+        @test parsed_ne["harmonic_ne"] == "150/7"
+        if has_lean_bin
+            p = tempname() * ".json"
+            write(p, txt_ne)
+            try
+                @test success(Cmd([lean_bin, p]))
+            finally
+                rm(p; force=true)
+            end
+        end
     end
 end

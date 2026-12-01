@@ -2,9 +2,9 @@
     CategoricalEcology
 
 Unified applied-category-theory companion package for the `ecorecipes` Julia 1.13
-ecological modeling suite (Waves 1–3), keeping all domain core packages strictly
-Catlab-free, GATlab-free, ACSets-free, and proof-free while offering one cohesive
-categorical interface across scales:
+ecological modeling suite, keeping all domain core packages strictly Catlab-free,
+GATlab-free, ACSets-free, and proof-free while offering one cohesive categorical interface
+across scales:
 
 - **Structured & Decorated Cospans** (`src/cospans.jl`): Catlab ACSet schemas
   [`EcologicalGraph`](@ref) and [`StockFlowNet`](@ref), common supertype
@@ -12,18 +12,20 @@ categorical interface across scales:
   [`OpenResistorCospan`](@ref) (`LandscapeConnectivity.jl`), [`OpenReserveCospan`](@ref)
   (`ConservationPlanning.jl`), [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`),
   [`OpenWatershedCospan`](@ref) and [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`),
-  all supporting unified `compose` (`⋅`), `otimes` (`⊗`), `oapply`, `dom`, `codom`,
-  `apex`, `legs`, and `feet`.
+  and [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`), all supporting
+  unified `compose` (`⋅`), `otimes` (`⊗`), `oapply`, `dom`, `codom`, `apex`, `legs`, and
+  `feet`.
 - **Lawvere `[0, ∞]`-Enriched Categories** (`src/lawvere.jl`): [`LawvereCategory`](@ref),
   [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref), [`tropical_closure`](@ref),
   Leinster [`change_of_base`](@ref) and [`enriched_magnitude`](@ref), lifted uniformly via
   [`as_lawvere_category`](@ref).
-- **Polymatroids, Presheaves, Coalgebras & Pipelines** (`src/functors.jl`):
+- **Polymatroids, Presheaves, Coalgebras, Monoids & Pipelines** (`src/functors.jl`):
   [`PolymatroidFunctor`](@ref) (`BiodiversityMetrics.jl`), [`SpatialPresheaf`](@ref)
   (`EcologicalDistributionModels.jl`), [`BeliefCoalgebra`](@ref) (`AdaptiveManagement.jl`),
-  and cross-scale [`EcologicalPipeline`](@ref) with associative `ResilienceCore.CoarseningBound`
-  composition.
-- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): six
+  [`BottleneckRetentionMonoid`](@ref) and [`DirectionalAdaptiveFunctor`](@ref)
+  (`EffectivePopulationSize.jl`), and cross-scale [`EcologicalPipeline`](@ref) with
+  associative `ResilienceCore.CoarseningBound` composition.
+- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): eight
   machine-checkable JSON certificate schemas verified by `lake exe check_certificate`.
 """
 module CategoricalEcology
@@ -60,6 +62,8 @@ export OpenReserveCospan, open_reserve_cospan, pareto_minkowski_sum, pareto_fron
 export OpenStockFlowCospan, open_stock_flow_cospan, is_mass_conserving, leontief_morphism
 export OpenWatershedCospan, open_watershed_cospan
 export OpenFireCospan, open_fire_cospan, closure_operator
+export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
+       mutualistic_feasibility_cone
 export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⋅, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base
@@ -67,18 +71,24 @@ export LawvereCategory, triangle_defect, check_lawvere_axioms,
        tropical_compose, tropical_closure, change_of_base,
        enriched_magnitude, as_lawvere_category
 
-# Polymatroids, presheaves, coalgebras & cross-scale pipelines
+# Polymatroids, presheaves, coalgebras, retention monoids & cross-scale pipelines
 export PolymatroidFunctor, polymatroid_rank, check_submodularity, as_polymatroid
 export SpatialPresheaf, as_spatial_presheaf, check_presheaf_naturality
 export BeliefCoalgebra, as_belief_coalgebra, bellman_lens
 export EcologicalPipeline, compose_coarsening_bounds, total_pipeline_error
+export BottleneckRetentionMonoid, bottleneck_monoid, cumulative_retention,
+       harmonic_effective_size, exact_effective_size, check_bottleneck_bound
+export DirectionalAdaptiveFunctor, as_adaptive_functor, directional_adaptive_variance,
+       check_loewner_drift
 
 # Exact rational Lean 4 certificate schemas & exporters
 export VCG_CERTIFICATE_SCHEMA, SHAPLEY_CORE_CERTIFICATE_SCHEMA,
        FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-       POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA
+       POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+       BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
 export export_vcg_certificate, export_shapley_core_certificate,
        export_faith_pd_certificate, export_mtt_monotonicity_certificate,
-       export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate
+       export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
+       export_bottleneck_ne_certificate, export_bipartite_modularity_certificate
 
 end # module CategoricalEcology

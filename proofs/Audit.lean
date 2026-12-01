@@ -54,6 +54,38 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.monitoring_parallel_strict_witness
 #print axioms CategoricalEcologyProofs.weitzman_discount_supermultiplicative
 
+-- Effective population size bottlenecks & directional adaptive variance (EffectivePopulationSize)
+#print axioms CategoricalEcologyProofs.cumRetention_nil
+#print axioms CategoricalEcologyProofs.cumRetention_append
+#print axioms CategoricalEcologyProofs.cumRetention_pos
+#print axioms CategoricalEcologyProofs.cumRetention_le_one
+#print axioms CategoricalEcologyProofs.cumRetention_mono
+#print axioms CategoricalEcologyProofs.cumRetention_le_harmonic_pow
+#print axioms CategoricalEcologyProofs.harmonicNe_pos
+#print axioms CategoricalEcologyProofs.cumRetention_le_harmonicNe_pow
+#print axioms CategoricalEcologyProofs.cumRetentionRat_pos
+#print axioms CategoricalEcologyProofs.cumRetentionRat_le_one
+#print axioms CategoricalEcologyProofs.harmonicNeRat_pos
+#print axioms CategoricalEcologyProofs.cumRetentionRat_le_harmonicNe_pow
+#print axioms CategoricalEcologyProofs.adaptiveVariance_nonneg
+#print axioms CategoricalEcologyProofs.adaptiveVariance_scale
+#print axioms CategoricalEcologyProofs.adaptiveVariance_mono_loewner
+#print axioms CategoricalEcologyProofs.adaptiveVariance_scalar_drift
+#print axioms CategoricalEcologyProofs.adaptiveVariance_scalar_drift_ratio
+
+-- Bipartite modularity, mutualistic feasibility cone & binary NODF (BipartiteEcologicalNetworks)
+#print axioms CategoricalEcologyProofs.row_sum_barber_zero
+#print axioms CategoricalEcologyProofs.col_sum_barber_zero
+#print axioms CategoricalEcologyProofs.total_sum_barber_zero
+#print axioms CategoricalEcologyProofs.barberModularity_trivial_zero
+#print axioms CategoricalEcologyProofs.barberModularity_bounds
+#print axioms CategoricalEcologyProofs.barberModularity_abs_le_one
+#print axioms CategoricalEcologyProofs.feasibleCone_pos_cone
+#print axioms CategoricalEcologyProofs.feasibleCone_convex
+#print axioms CategoricalEcologyProofs.nodfPair_eq_zero_of_le
+#print axioms CategoricalEcologyProofs.nodfPair_mem_Icc
+#print axioms CategoricalEcologyProofs.nodfPair_eq_one_of_subset
+
 -- Proved Wave 5 JSON certificate checkers
 #print axioms CategoricalEcologyProofs.Certificate.RawVCG.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawShapleyCore.accepts_sound
@@ -61,3 +93,5 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.Certificate.RawMTTMonotonicity.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawPoolingBayesianity.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawBlackwellMonitoring.accepts_sound
+#print axioms CategoricalEcologyProofs.Certificate.RawBottleneckNeBound.accepts_sound
+#print axioms CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound
