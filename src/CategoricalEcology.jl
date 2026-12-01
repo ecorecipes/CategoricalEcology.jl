@@ -13,8 +13,8 @@ across scales:
   (`ConservationPlanning.jl`), [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`),
   [`OpenWatershedCospan`](@ref) and [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`),
   and [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`), all supporting
-  unified `compose` (`⋅`), `otimes` (`⊗`), `oapply`, `dom`, `codom`, `apex`, `legs`, and
-  `feet`.
+  unified `compose` (also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`), `oapply`,
+  `dom`, `codom`, `apex`, `legs`, and `feet`.
 - **Lawvere `[0, ∞]`-Enriched Categories** (`src/lawvere.jl`): [`LawvereCategory`](@ref),
   [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref), [`tropical_closure`](@ref),
   Leinster [`change_of_base`](@ref) and [`enriched_magnitude`](@ref), lifted uniformly via
@@ -64,7 +64,7 @@ export OpenWatershedCospan, open_watershed_cospan
 export OpenFireCospan, open_fire_cospan, closure_operator
 export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
        mutualistic_feasibility_cone
-export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⋅, ⊗
+export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base
 export LawvereCategory, triangle_defect, check_lawvere_axioms,

@@ -1,5 +1,6 @@
 using Test
 using CategoricalEcology
+using Catlab: Catlab
 using Catlab.Programs: @relation
 using LinearAlgebra
 using SparseArrays
@@ -23,12 +24,14 @@ using SparseArrays
         @test length(feet(c1)) == 2
         @test apex(c1) isa EcologicalGraph
 
-        # Sequential composition: compose(c1, c2) and infix ⋅
+        # Sequential composition: compose(c1, c2) and qualified Catlab.Theories.⋅
         comp = compose(c1, c2)
         @test dom(comp) == EcologyInterface([:A])
         @test codom(comp) == EcologyInterface([:C])
         @test dom(CategoricalEcology.:(⋅)(c1, c2)) == dom(comp)
         @test codom(CategoricalEcology.:(⋅)(c1, c2)) == codom(comp)
+        @test dom(Catlab.Theories.:(⋅)(c1, c2)) == dom(comp)
+        @test codom(Catlab.Theories.:(⋅)(c1, c2)) == codom(comp)
 
         # Exact Baez-Fong Kron reduction functoriality:
         # kron(compose(c1, c2)) == kron(compose(kron(c1), kron(c2)))
@@ -202,5 +205,30 @@ using SparseArrays
         @test cone_mix.is_feasible_linear
         @test cone_mix.equilibrium ≈
               0.4 .* [1.0, 2.0, 1.5, 0.5] .+ 0.6 .* [0.5, 1.0, 2.0, 1.5] atol = 1e-10
+    end
+
+    @testset "Zero LinearAlgebra.⋅ export clash" begin
+        @test !(Symbol("⋅") in names(CategoricalEcology))
+        @test [1.0, 2.0] ⋅ [3.0, 4.0] == 11.0
+
+        err_file = tempname()
+        m = Module(:ClashFreeDotTest)
+        dot_val = 0.0
+        err_out = ""
+        try
+            dot_val = open(err_file, "w") do io
+                return redirect_stderr(io) do
+                    return @test_logs begin
+                        Base.eval(m, :(using LinearAlgebra, CategoricalEcology))
+                        return Base.eval(m, :([1.0, 2.0] ⋅ [3.0, 4.0]))
+                    end
+                end
+            end
+            err_out = read(err_file, String)
+        finally
+            rm(err_file; force=true)
+        end
+        @test dot_val == 11.0
+        @test isempty(err_out)
     end
 end

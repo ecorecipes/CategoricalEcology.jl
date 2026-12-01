@@ -80,8 +80,8 @@ Abstract supertype for all Catlab-backed open ecological structured/decorated co
 - [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`)
 
 Every subtype supports the unified Catlab interface:
-`dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (`⋅`), `otimes` (`⊗`), and
-`oapply(uwd, systems)`.
+`dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (also via qualified
+`Catlab.Theories.⋅`), `otimes` (`⊗`), and `oapply(uwd, systems)`.
 """
 abstract type AbstractOpenEcologicalSystem end
 
@@ -125,7 +125,7 @@ Catlab-backed Baez–Fong decorated cospan over a symmetric conductance graph `G
 - `left_ports`, `right_ports`: ordered boundary port node names (`dom`, `codom`)
 - `raw`: optional underlying `LandscapeConnectivity.OpenResistanceNetwork`
 
-Supports `compose` (`⋅`), `otimes` (`⊗`), `oapply(uwd, cospans)`, and [`kron_reduce`](@ref).
+Supports `compose`, `otimes` (`⊗`), `oapply(uwd, cospans)`, and [`kron_reduce`](@ref).
 """
 struct OpenResistorCospan <: AbstractOpenEcologicalSystem
     name::Symbol
@@ -798,7 +798,7 @@ end
 
 Catlab-backed decorated cospan of a dendritic watershed drainage DAG (`headwater` left
 ports flowing to `outlet` right ports), preserving exact Strahler order and drainage mass
-conservation under `compose` (`⋅`) and `otimes` (`⊗`).
+conservation under `compose` and `otimes` (`⊗`).
 """
 struct OpenWatershedCospan <: AbstractOpenEcologicalSystem
     name::Symbol
@@ -1033,7 +1033,7 @@ Catlab-backed structured cospan of a weighted bipartite ecological interaction n
 and column-guild species sets, nonnegative interaction weight matrix `weights::Matrix{Float64}`,
 and boundary species feet (`left_ports`, `right_ports`).
 
-Supports bipartite-preserving sequential gluing `compose` (`⋅`), parallel monoidal product
+Supports bipartite-preserving sequential gluing `compose`, parallel monoidal product
 `otimes` (`⊗`), [`barber_modularity_audit`](@ref), and [`mutualistic_feasibility_cone`](@ref).
 """
 struct OpenBipartiteCospan <: AbstractOpenEcologicalSystem

@@ -18,6 +18,8 @@ using ResilienceCore
         # Submodularity on overlapping subsets {t1, t3} and {t2, t3}
         res = check_submodularity(P, [:t1, :t3], [:t2, :t3])
         @test res.submodular
+        @test res.all_pass isa Bool
+        @test res.all_pass
         @test res.slack == 2 // 1 # shared internal branch e_int
     end
 
@@ -54,6 +56,8 @@ using ResilienceCore
         bnd = check_bottleneck_bound(mc)
         @test bnd.retention_bound_holds
         @test bnd.ne_bound_holds
+        @test bnd.all_pass isa Bool
+        @test bnd.all_pass
         @test bnd.exact_retention < bnd.harmonic_retention_pow
         @test bnd.exact_ne < Float64(bnd.harmonic_ne)
 
@@ -77,6 +81,8 @@ using ResilienceCore
         @test ld_scalar.loewner_psd
         @test ld_scalar.adaptive_monotone
         @test ld_scalar.is_scalar_drift
+        @test ld_scalar.all_pass isa Bool
+        @test ld_scalar.all_pass
         @test ld_scalar.retention_ratio ≈ 0.9 atol = 1e-12
 
         # Anisotropic Loewner shrinkage G' = G - [1 0; 0 0]
@@ -85,12 +91,40 @@ using ResilienceCore
         @test ld_aniso.loewner_psd
         @test ld_aniso.adaptive_monotone
         @test !ld_aniso.is_scalar_drift
+        @test ld_aniso.all_pass isa Bool
+        @test ld_aniso.all_pass
         @test ld_aniso.adaptive_variance_after == 11 // 1
+
+        # Expansion violates Loewner shrinkage -> all_pass == false
+        F_expand = as_adaptive_functor(2 .* G_rat, beta_rat)
+        ld_expand = check_loewner_drift(F, F_expand)
+        @test !ld_expand.loewner_psd
+        @test !ld_expand.adaptive_monotone
+        @test ld_expand.all_pass isa Bool
+        @test !ld_expand.all_pass
     end
 
     @testset "MissingEcologyExtensionError on unloaded extensions" begin
         @test_throws MissingEcologyExtensionError as_polymatroid(:not_a_tree)
         @test_throws MissingEcologyExtensionError as_spatial_presheaf(:not_a_grid)
+        @test_throws MissingEcologyExtensionError check_presheaf_naturality(SpatialPresheaf(nothing,
+                                                                                            :stub),
+                                                                            nothing,
+                                                                            (0.0, 1.0),
+                                                                            (0.0, 1.0);
+                                                                            scale=:response)
+        @test_throws MissingEcologyExtensionError check_presheaf_naturality(SpatialPresheaf(nothing,
+                                                                                            :stub),
+                                                                            nothing,
+                                                                            (0.0, 1.0),
+                                                                            (0.0, 1.0);
+                                                                            type=:response)
+        @test_throws ArgumentError CategoricalEcology._resolve_presheaf_scale(:response,
+                                                                              :link)
+        @test CategoricalEcology._resolve_presheaf_scale(nothing, nothing) === :response
+        @test CategoricalEcology._resolve_presheaf_scale(:link, nothing) === :link
+        @test CategoricalEcology._resolve_presheaf_scale(nothing, :link) === :link
+        @test CategoricalEcology._resolve_presheaf_scale(:link, :link) === :link
         @test_throws MissingEcologyExtensionError as_belief_coalgebra(:not_an_mdp)
         @test_throws MissingEcologyExtensionError closure_operator(:not_a_dem)
         @test_throws MissingEcologyExtensionError leontief_morphism(:not_a_flow)

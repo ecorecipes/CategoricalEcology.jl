@@ -26,6 +26,7 @@ import EffectivePopulationSize as EPS
         all_weakdeps = (LC, LD, CP, EN, BM, EDM, AM, CDA, EM, EE, BNL, SEG, WE, PVA, BEN,
                         EPS)
         ce_exports = Set(names(CE))
+        @test !(Symbol("⋅") in ce_exports)
         for pkg in all_weakdeps
             shared = intersect(ce_exports, Set(names(pkg)))
             for sym in shared
@@ -146,6 +147,8 @@ import EffectivePopulationSize as EPS
         end
         sub_check = CE.check_submodularity(poly, [:A, :C], [:B, :C])
         @test sub_check.submodular
+        @test sub_check.all_pass isa Bool
+        @test sub_check.all_pass
 
         Lt = CE.as_lawvere_category(tree)
         @test CE.check_lawvere_axioms(Lt).all_pass
@@ -172,7 +175,38 @@ import EffectivePopulationSize as EPS
         ps = CE.as_spatial_presheaf(grid)
         nat = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0))
         @test nat.natural
+        @test nat.all_pass isa Bool
+        @test nat.all_pass
         @test nat.max_diff <= 1e-12
+
+        # Regression: canonical `scale=` kwarg & backward-compatible `type=` alias
+        nat_scale_resp = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0);
+                                                      scale=:response)
+        nat_type_resp = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0);
+                                                     type=:response)
+        @test nat_scale_resp.natural
+        @test nat_scale_resp.all_pass
+        @test nat_type_resp.natural
+        @test nat_type_resp.all_pass
+        @test nat_scale_resp.pred_restricted.values == nat_type_resp.pred_restricted.values
+
+        nat_scale_link = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0);
+                                                      scale=:link)
+        nat_type_link = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0);
+                                                     type=:link)
+        @test nat_scale_link.natural
+        @test nat_scale_link.all_pass
+        @test nat_type_link.natural
+        @test nat_type_link.all_pass
+        @test nat_scale_link.pred_restricted.values == nat_type_link.pred_restricted.values
+
+        nat_matching = CE.check_presheaf_naturality(ps, fit, (2.0, 5.0), (2.0, 5.0);
+                                                    scale=:link, type=:link)
+        @test nat_matching.all_pass
+        @test_throws ArgumentError CE.check_presheaf_naturality(ps, fit, (2.0, 5.0),
+                                                                (2.0, 5.0);
+                                                                scale=:response,
+                                                                type=:link)
     end
 
     @testset "7. AdaptiveManagement: BeliefCoalgebra & Bellman lens" begin
@@ -334,6 +368,8 @@ import EffectivePopulationSize as EPS
         bnd = CE.check_bottleneck_bound(bm)
         @test bnd.retention_bound_holds
         @test bnd.ne_bound_holds
+        @test bnd.all_pass isa Bool
+        @test bnd.all_pass
 
         # Monoidal concatenation agrees with joint bottleneck trajectory
         bm_a = CE.bottleneck_monoid(EPS.bottleneck_ne([50.0, 10.0]; ploidy=2))
@@ -354,6 +390,8 @@ import EffectivePopulationSize as EPS
         @test ld.loewner_psd
         @test ld.adaptive_monotone
         @test ld.is_scalar_drift
+        @test ld.all_pass isa Bool
+        @test ld.all_pass
         @test ld.retention_ratio ≈ 0.9 atol = 1e-12
 
         # StructuredPopulationSpec -> BottleneckRetentionMonoid, OpenStockFlowCospan & LawvereCategory

@@ -89,7 +89,8 @@ end
 """
     check_submodularity(P::PolymatroidFunctor, A, B; atol=1e-12) -> NamedTuple
 
-Verify exact polymatroid submodularity `rk(A ∪ B) + rk(A ∩ B) ≤ rk(A) + rk(B)`.
+Verify exact polymatroid submodularity `rk(A ∪ B) + rk(A ∩ B) ≤ rk(A) + rk(B)`, returning
+`(rk_A, rk_B, rk_union, rk_inter, slack, submodular, all_pass)`.
 """
 function check_submodularity(P::PolymatroidFunctor{T}, A, B;
                              atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-12) where {T<:Real}
@@ -101,8 +102,9 @@ function check_submodularity(P::PolymatroidFunctor{T}, A, B;
     rI = polymatroid_rank(P, intersect(sA, sB))
     lhs = rU + rI
     rhs = rA + rB
+    sub_ok = Bool(lhs <= rhs + atol)
     return (rk_A=rA, rk_B=rB, rk_union=rU, rk_inter=rI,
-            slack=(rhs - lhs), submodular=(lhs <= rhs + atol))
+            slack=(rhs - lhs), submodular=sub_ok, all_pass=sub_ok)
 end
 
 """
@@ -145,18 +147,33 @@ function as_spatial_presheaf(grid; name::Symbol=:spatial_presheaf)
     return ext._as_spatial_presheaf_impl(grid; name=name)
 end
 
+function _resolve_presheaf_scale(scale::Union{Nothing,Symbol},
+                                 type::Union{Nothing,Symbol})
+    if scale !== nothing && type !== nothing && scale !== type
+        throw(ArgumentError("conflicting keyword arguments: scale=:$scale and type=:$type"))
+    end
+    return scale !== nothing ? scale : (type !== nothing ? type : :response)
+end
+
 """
-    check_presheaf_naturality(ps::SpatialPresheaf, model, x_bounds, y_bounds; scale=:response, atol=1e-10)
+    check_presheaf_naturality(ps::SpatialPresheaf, model, x_bounds, y_bounds;
+                              scale=nothing, type=nothing, atol=1e-10) -> NamedTuple
 
 Verify contravariant presheaf naturality of spatial prediction under sub-domain restriction:
 `spatial_predict(model, restrict_grid(g, xb, yb)) == restrict(spatial_predict(model, g))`.
-Requires `using EcologicalDistributionModels`.
+Accepts canonical prediction scale keyword `scale` (defaulting to `:response`) as well as
+the backward-compatible alias `type`; passing conflicting values for `scale` and `type`
+throws `ArgumentError`. Returns `(natural, all_pass, max_diff, restricted_grid,
+pred_restricted, pred_sliced)`. Requires `using EcologicalDistributionModels`.
 """
 function check_presheaf_naturality(ps::SpatialPresheaf, model, x_bounds, y_bounds;
-                                   kwargs...)
+                                   scale::Union{Nothing,Symbol}=nothing,
+                                   type::Union{Nothing,Symbol}=nothing,
+                                   atol::Real=1e-10)
     ext = _require_ext(:CategoricalEcologyEDMExt,
                        :check_presheaf_naturality, :EcologicalDistributionModels)
-    return ext._check_presheaf_naturality_impl(ps, model, x_bounds, y_bounds; kwargs...)
+    return ext._check_presheaf_naturality_impl(ps, model, x_bounds, y_bounds;
+                                               scale=scale, type=type, atol=atol)
 end
 
 # ----------------------------------------------------------------------------
@@ -306,11 +323,11 @@ Monoidal homomorphism from per-generation effective population size sequences
 cumulative neutral variance retention `Q_T = ∏_t (1 - 1 / (ploidy * N_e(t)))`.
 
 Supports free-monoid identity `munit(BottleneckRetentionMonoid; ploidy)`, trajectory
-concatenation `compose` (`⋅`) obeying `Q(xs ++ ys) = Q(xs) * Q(ys)`, exact harmonic mean
-[`harmonic_effective_size`](@ref), exact equivalent constant effective size
-[`exact_effective_size`](@ref), and AM-GM bottleneck bound verification
-[`check_bottleneck_bound`](@ref) (`N_e^(T),exact ≤ N_e^(T),harmonic`, proved in Lean 4 in
-`Finite/EffectivePopulationSize.lean`).
+concatenation `compose` (also via qualified `Catlab.Theories.⋅`) obeying
+`Q(xs ++ ys) = Q(xs) * Q(ys)`, exact harmonic mean [`harmonic_effective_size`](@ref), exact
+equivalent constant effective size [`exact_effective_size`](@ref), and AM-GM bottleneck
+bound verification [`check_bottleneck_bound`](@ref) (`N_e^(T),exact ≤ N_e^(T),harmonic`,
+proved in Lean 4 in `Finite/EffectivePopulationSize.lean`).
 """
 struct BottleneckRetentionMonoid{T<:Real}
     ne_values::Vector{T}
@@ -429,7 +446,9 @@ end
     check_bottleneck_bound(m::BottleneckRetentionMonoid; atol=...) -> NamedTuple
 
 Verify the exact bottleneck AM-GM inequality `Q_T ≤ (1 - 1 / (ploidy * N_harm))^T` and its
-equivalent effective-size ordering `N_e^(T),exact ≤ N_e^(T),harmonic`.
+equivalent effective-size ordering `N_e^(T),exact ≤ N_e^(T),harmonic`, returning
+`(exact_retention, harmonic_ne, harmonic_retention_pow, exact_ne, retention_bound_holds,
+ne_bound_holds, all_pass)`.
 """
 function check_bottleneck_bound(m::BottleneckRetentionMonoid{T};
                                 atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-12) where {T<:Real}
@@ -445,10 +464,11 @@ function check_bottleneck_bound(m::BottleneckRetentionMonoid{T};
         (1.0 - 1.0 / (Float64(m.ploidy) * ne_harm))^len
     end
     ne_exact = exact_effective_size(m)
-    ret_ok = Q_T <= harm_pow + atol
-    ne_ok = ne_exact <= Float64(ne_harm) + 1e-10
+    ret_ok = Bool(Q_T <= harm_pow + atol)
+    ne_ok = Bool(ne_exact <= Float64(ne_harm) + 1e-10)
     return (exact_retention=Q_T, harmonic_ne=ne_harm, harmonic_retention_pow=harm_pow,
-            exact_ne=ne_exact, retention_bound_holds=ret_ok, ne_bound_holds=ne_ok)
+            exact_ne=ne_exact, retention_bound_holds=ret_ok, ne_bound_holds=ne_ok,
+            all_pass=(ret_ok && ne_ok))
 end
 
 """
@@ -554,7 +574,9 @@ end
 Verify Loewner-order covariance drift shrinkage `G_after ⪯ G_before` (`G_before - G_after`
 is positive semidefinite) and directional adaptive-variance monotonicity
 `A(G_after, β) ≤ A(G_before, β)`, also checking whether drift is isotropic scalar shrinkage
-`G_after ≈ r * G_before`.
+`G_after ≈ r * G_before`. Returns `(adaptive_variance_before, adaptive_variance_after,
+retention_ratio, min_diff_eigenvalue, loewner_psd, adaptive_monotone, is_scalar_drift,
+all_pass)` where `all_pass = loewner_psd && adaptive_monotone`.
 """
 function check_loewner_drift(F_before::DirectionalAdaptiveFunctor,
                              F_after::DirectionalAdaptiveFunctor;
@@ -563,18 +585,18 @@ function check_loewner_drift(F_before::DirectionalAdaptiveFunctor,
         throw(ArgumentError("covariance matrices must have matching dimensions"))
     D = Float64.(F_before.G) .- Float64.(F_after.G)
     lam_min = eigmin(Symmetric(0.5 .* (D .+ transpose(D))))
-    loewner_ok = lam_min >= -Float64(atol)
+    loewner_ok = Bool(lam_min >= -Float64(atol))
     a_before = directional_adaptive_variance(F_before)
     a_after = directional_adaptive_variance(F_after; beta=F_before.selection_gradient)
     ratio = Float64(a_before) > 0.0 ? Float64(a_after) / Float64(a_before) : NaN
-    mono_ok = Float64(a_after) <= Float64(a_before) + Float64(atol)
+    mono_ok = Bool(Float64(a_after) <= Float64(a_before) + Float64(atol))
     is_scalar = isfinite(ratio) &&
                 maximum(abs.(Float64.(F_after.G) .- ratio .* Float64.(F_before.G))) <=
                 Float64(atol)
     return (adaptive_variance_before=a_before, adaptive_variance_after=a_after,
             retention_ratio=ratio, min_diff_eigenvalue=Float64(lam_min),
             loewner_psd=loewner_ok, adaptive_monotone=mono_ok,
-            is_scalar_drift=is_scalar)
+            is_scalar_drift=is_scalar, all_pass=(loewner_ok && mono_ok))
 end
 
 """

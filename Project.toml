@@ -1,6 +1,6 @@
 name = "CategoricalEcology"
 uuid = "e7b4c9a2-3d18-4f56-9a0b-5c2d8e4f1a3c"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["Simon Frost"]
 
 [deps]

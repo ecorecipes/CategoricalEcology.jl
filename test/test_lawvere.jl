@@ -8,11 +8,15 @@ using CategoricalEcology
              9.0 4.0 0.0]
     L_raw = LawvereCategory([:a, :b, :c], D_raw; name=:raw_fire)
     @test !L_raw.symmetric
-    @test !check_lawvere_axioms(L_raw).triangle
+    ax_raw = check_lawvere_axioms(L_raw)
+    @test !ax_raw.triangle
+    @test ax_raw.all_pass isa Bool
+    @test !ax_raw.all_pass
     @test triangle_defect(L_raw) ≈ 5.0
 
     L_closed = tropical_closure(L_raw)
     ax = check_lawvere_axioms(L_closed)
+    @test ax.all_pass isa Bool
     @test ax.all_pass
     @test ax.max_triangle_defect == 0.0
     @test !L_closed.symmetric

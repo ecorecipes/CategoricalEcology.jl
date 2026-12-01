@@ -6,7 +6,7 @@ CurrentModule = CategoricalEcology
 
 All six open ecological network types inherit from [`AbstractOpenEcologicalSystem`](@ref)
 and share the Catlab interface `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose`
-(`⋅`), `otimes` (`⊗`), and `oapply`:
+(also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`), and `oapply`:
 
 - [`OpenResistorCospan`](@ref): Baez–Fong open resistor networks backed by
   [`EcologicalGraph`](@ref) with exact Schur-complement [`kron_reduce`](@ref) and Catlab
