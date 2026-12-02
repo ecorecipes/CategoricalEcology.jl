@@ -17,8 +17,10 @@ struct MissingEcologyExtensionError <: CategoricalEcologyError
 end
 
 function Base.showerror(io::IO, e::MissingEcologyExtensionError)
-    return print(io, "MissingEcologyExtensionError: `", e.method,
-                 "` requires loading `using ", e.package, "` first.")
+    return print(
+        io, "MissingEcologyExtensionError: `", e.method,
+        "` requires loading `using ", e.package, "` first."
+    )
 end
 
 """

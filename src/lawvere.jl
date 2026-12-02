@@ -15,15 +15,17 @@ Symmetry (`dist[i, j] == dist[j, i]`) is NOT required: anisotropic wildfire arri
 are genuinely directed Lawvere categories, while least-cost resistance, effective resistance,
 and phylogenetic cophenetic distances are symmetric.
 """
-struct LawvereCategory{T<:Real}
+struct LawvereCategory{T <: Real}
     objects::Vector{Symbol}
     dist::Matrix{T}
     symmetric::Bool
     name::Symbol
-    function LawvereCategory{T}(objects::AbstractVector{Symbol},
-                                dist::AbstractMatrix{<:Real};
-                                name::Symbol=:lawvere_cost_cat,
-                                atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-10) where {T<:Real}
+    function LawvereCategory{T}(
+            objects::AbstractVector{Symbol},
+            dist::AbstractMatrix{<:Real};
+            name::Symbol = :lawvere_cost_cat,
+            atol::Real = (T <: Rational || T <: Integer) ? 0 : 1.0e-10
+        ) where {T <: Real}
         n = length(objects)
         size(dist) == (n, n) ||
             throw(ArgumentError("dist must be $n × $n, got $(size(dist))"))
@@ -32,17 +34,21 @@ struct LawvereCategory{T<:Real}
             D[i, j] < -atol &&
                 throw(ArgumentError("Lawvere cost entry ($i, $j) = $(D[i, j]) is negative"))
         end
-        sym = all(begin
-                      a, b = D[i, j], D[j, i]
-                      (isinf(a) && isinf(b)) || abs(a - b) <= atol
-                  end
-                  for i in 1:n, j in 1:n)
+        sym = all(
+            begin
+                a, b = D[i, j], D[j, i]
+                (isinf(a) && isinf(b)) || abs(a - b) <= atol
+            end
+                for i in 1:n, j in 1:n
+        )
         return new{T}(collect(Symbol, objects), D, sym, name)
     end
 end
 
-function LawvereCategory(objects::AbstractVector{Symbol},
-                         dist::AbstractMatrix{T}; kwargs...) where {T<:Real}
+function LawvereCategory(
+        objects::AbstractVector{Symbol},
+        dist::AbstractMatrix{T}; kwargs...
+    ) where {T <: Real}
     return LawvereCategory{T}(objects, dist; kwargs...)
 end
 
@@ -80,16 +86,20 @@ end
 Verify all Lawvere `[0, ∞]`-category axioms (`identity_zero`, `nonneg`, `triangle`,
 `all_pass`, `max_triangle_defect`).
 """
-function check_lawvere_axioms(L::LawvereCategory{T};
-                              atol::Real=(T <: Rational || T <: Integer) ? 0 : 1e-10) where {T<:Real}
+function check_lawvere_axioms(
+        L::LawvereCategory{T};
+        atol::Real = (T <: Rational || T <: Integer) ? 0 : 1.0e-10
+    ) where {T <: Real}
     D = L.dist
     n = length(L.objects)
     id_ok = all(abs(D[i, i]) <= atol for i in 1:n)
     nn_ok = all(D[i, j] >= -atol for i in 1:n, j in 1:n)
     def = triangle_defect(L)
     tri_ok = def <= atol
-    return (identity_zero=id_ok, nonneg=nn_ok, triangle=tri_ok,
-            all_pass=(id_ok && nn_ok && tri_ok), max_triangle_defect=def)
+    return (
+        identity_zero = id_ok, nonneg = nn_ok, triangle = tri_ok,
+        all_pass = (id_ok && nn_ok && tri_ok), max_triangle_defect = def,
+    )
 end
 
 """
@@ -98,8 +108,10 @@ end
 Tropical `(min, +)` matrix multiplication `(A ⊙ B)[i, k] = min_j (A[i, j] + B[j, k])`.
 Preserves exact `Rational` entries when inputs are finite rationals.
 """
-function tropical_compose(A::AbstractMatrix{T1},
-                          B::AbstractMatrix{T2}) where {T1<:Real,T2<:Real}
+function tropical_compose(
+        A::AbstractMatrix{T1},
+        B::AbstractMatrix{T2}
+    ) where {T1 <: Real, T2 <: Real}
     size(A, 2) == size(B, 1) ||
         throw(ArgumentError("incompatible matrix dimensions $(size(A)) and $(size(B))"))
     m, p = size(A)
@@ -125,7 +137,7 @@ end
 Compute the free Lawvere metric closure via Floyd–Warshall tropical relaxation, producing
 the shortest-path `[0, ∞]`-enriched category satisfying `triangle_defect == 0`.
 """
-function tropical_closure(L::LawvereCategory{T}) where {T<:Real}
+function tropical_closure(L::LawvereCategory{T}) where {T <: Real}
     D = copy(L.dist)
     n = length(L.objects)
     for i in 1:n
@@ -139,7 +151,7 @@ function tropical_closure(L::LawvereCategory{T}) where {T<:Real}
             end
         end
     end
-    return LawvereCategory{T}(L.objects, D; name=Symbol(L.name, :_closed))
+    return LawvereCategory{T}(L.objects, D; name = Symbol(L.name, :_closed))
 end
 
 """
@@ -148,7 +160,7 @@ end
 Apply Leinster's monoidal change-of-base functor `exp(-d / scale): ([0, ∞], ≥, +, 0) → ([0, 1], ≤, ×, 1)`,
 sending a Lawvere `[0, ∞]`-enriched category to its similarity matrix `Z[i, j] = exp(-D[i, j] / scale)`.
 """
-function change_of_base(L::LawvereCategory; scale::Real=1.0)
+function change_of_base(L::LawvereCategory; scale::Real = 1.0)
     scale > 0 || throw(ArgumentError("scale must be positive, got $scale"))
     s = Float64(scale)
     n = length(L.objects)
@@ -166,11 +178,11 @@ end
 Compute Leinster's enriched-category magnitude `|L|` at scale `scale`: the sum of entries
 of the weighting vector `w` satisfying `Z * w = 1` where `Z = change_of_base(L; scale)`.
 """
-function enriched_magnitude(L::LawvereCategory; scale::Real=1.0, atol::Real=1e-10)
-    Z = change_of_base(L; scale=scale)
+function enriched_magnitude(L::LawvereCategory; scale::Real = 1.0, atol::Real = 1.0e-10)
+    Z = change_of_base(L; scale = scale)
     n = size(Z, 1)
     n == 0 && return 0.0
-    w = pinv(Z; atol=atol) * ones(Float64, n)
+    w = pinv(Z; atol = atol) * ones(Float64, n)
     return sum(w)
 end
 
@@ -184,27 +196,33 @@ Unified functor lifting a domain object into a [`LawvereCategory`](@ref):
 - `EffectivePopulationSize.StructuredPopulationSpec` (directed migration-cost Lawvere category)
 - `OpenResistorCospan` / `OpenFireCospan`
 """
-function as_lawvere_category(c::OpenResistorCospan; name::Symbol=c.name)
-    return LawvereCategory(c.node_names, effective_resistance_matrix(c); name=name)
+function as_lawvere_category(c::OpenResistorCospan; name::Symbol = c.name)
+    return LawvereCategory(c.node_names, effective_resistance_matrix(c); name = name)
 end
 
-function as_lawvere_category(c::OpenFireCospan; name::Symbol=c.name)
-    return tropical_closure(LawvereCategory(c.node_names, c.travel_times; name=name))
+function as_lawvere_category(c::OpenFireCospan; name::Symbol = c.name)
+    return tropical_closure(LawvereCategory(c.node_names, c.travel_times; name = name))
 end
 
 function as_lawvere_category(x; kwargs...)
     for (ext_name, pred) in
-        ((:CategoricalEcologyLandscapeConnectivityExt, :_handles_lawvere),
-         (:CategoricalEcologyLandscapeDisturbanceExt, :_handles_lawvere),
-         (:CategoricalEcologyBiodiversityMetricsExt, :_handles_lawvere),
-         (:CategoricalEcologyBNLearningExt, :_handles_lawvere),
-         (:CategoricalEcologyElicitationExt, :_handles_lawvere),
-         (:CategoricalEcologyEffectiveSizeExt, :_handles_lawvere))
+        (
+            (:CategoricalEcologyLandscapeConnectivityExt, :_handles_lawvere),
+            (:CategoricalEcologyLandscapeDisturbanceExt, :_handles_lawvere),
+            (:CategoricalEcologyBiodiversityMetricsExt, :_handles_lawvere),
+            (:CategoricalEcologyBNLearningExt, :_handles_lawvere),
+            (:CategoricalEcologyElicitationExt, :_handles_lawvere),
+            (:CategoricalEcologyEffectiveSizeExt, :_handles_lawvere),
+        )
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && getfield(ext, pred)(x)
             return ext._as_lawvere_impl(x; kwargs...)
         end
     end
-    throw(MissingEcologyExtensionError(:as_lawvere_category,
-                                       :LandscapeConnectivity_or_LandscapeDisturbance_or_BiodiversityMetrics))
+    throw(
+        MissingEcologyExtensionError(
+            :as_lawvere_category,
+            :LandscapeConnectivity_or_LandscapeDisturbance_or_BiodiversityMetrics
+        )
+    )
 end

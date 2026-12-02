@@ -6,13 +6,15 @@ import WildlifeEpidemiology as WE
 
 _handles_stock_flow(x) = x isa WE.MultiHostEnvModel
 
-function _open_stock_flow_cospan_impl(m::WE.MultiHostEnvModel;
-                                      name::Symbol=:multihost_epidemic,
-                                      left::AbstractVector{Symbol}=Symbol[],
-                                      right::AbstractVector{Symbol}=Symbol[])
+function _open_stock_flow_cospan_impl(
+        m::WE.MultiHostEnvModel;
+        name::Symbol = :multihost_epidemic,
+        left::AbstractVector{Symbol} = Symbol[],
+        right::AbstractVector{Symbol} = Symbol[]
+    )
     sp = m.species_names
     stocks = Symbol[]
-    flows = Tuple{Symbol,Symbol,Symbol,Float64}[]
+    flows = Tuple{Symbol, Symbol, Symbol, Float64}[]
     for (i, s) in enumerate(sp)
         S_nm = Symbol(:S_, s)
         I_nm = Symbol(:I_, s)
@@ -41,10 +43,12 @@ function _open_stock_flow_cospan_impl(m::WE.MultiHostEnvModel;
     end
     l_ports = isempty(left) ? Symbol[Symbol(:S_, sp[1])] : collect(Symbol, left)
     r_ports = isempty(right) ?
-              (m.has_environment ? Symbol[:W_env] : Symbol[Symbol(:R_, sp[end])]) :
-              collect(Symbol, right)
-    return open_stock_flow_cospan(name, stocks, flows;
-                                  left=l_ports, right=r_ports, raw=m)
+        (m.has_environment ? Symbol[:W_env] : Symbol[Symbol(:R_, sp[end])]) :
+        collect(Symbol, right)
+    return open_stock_flow_cospan(
+        name, stocks, flows;
+        left = l_ports, right = r_ports, raw = m
+    )
 end
 
 end # module CategoricalEcologyWildlifeEpidemiologyExt

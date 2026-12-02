@@ -52,7 +52,7 @@ include("certificates.jl")
 
 # Errors
 export CategoricalEcologyError, MissingEcologyExtensionError,
-       CospanInterfaceError, CertificateValidationError
+    CospanInterfaceError, CertificateValidationError
 
 # Catlab ACSet schemas & unified open-system interface
 export SchEcologicalGraph, EcologicalGraph, SchStockFlow, StockFlowNet
@@ -63,13 +63,13 @@ export OpenStockFlowCospan, open_stock_flow_cospan, is_mass_conserving, leontief
 export OpenWatershedCospan, open_watershed_cospan
 export OpenFireCospan, open_fire_cospan, closure_operator
 export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
-       mutualistic_feasibility_cone
+    mutualistic_feasibility_cone
 export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base
 export LawvereCategory, triangle_defect, check_lawvere_axioms,
-       tropical_compose, tropical_closure, change_of_base,
-       enriched_magnitude, as_lawvere_category
+    tropical_compose, tropical_closure, change_of_base,
+    enriched_magnitude, as_lawvere_category
 
 # Polymatroids, presheaves, coalgebras, retention monoids & cross-scale pipelines
 export PolymatroidFunctor, polymatroid_rank, check_submodularity, as_polymatroid
@@ -77,18 +77,18 @@ export SpatialPresheaf, as_spatial_presheaf, check_presheaf_naturality
 export BeliefCoalgebra, as_belief_coalgebra, bellman_lens
 export EcologicalPipeline, compose_coarsening_bounds, total_pipeline_error
 export BottleneckRetentionMonoid, bottleneck_monoid, cumulative_retention,
-       harmonic_effective_size, exact_effective_size, check_bottleneck_bound
+    harmonic_effective_size, exact_effective_size, check_bottleneck_bound
 export DirectionalAdaptiveFunctor, as_adaptive_functor, directional_adaptive_variance,
-       check_loewner_drift
+    check_loewner_drift
 
 # Exact rational Lean 4 certificate schemas & exporters
 export VCG_CERTIFICATE_SCHEMA, SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-       FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-       POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-       BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
+    FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+    POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+    BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
 export export_vcg_certificate, export_shapley_core_certificate,
-       export_faith_pd_certificate, export_mtt_monotonicity_certificate,
-       export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
-       export_bottleneck_ne_certificate, export_bipartite_modularity_certificate
+    export_faith_pd_certificate, export_mtt_monotonicity_certificate,
+    export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
+    export_bottleneck_ne_certificate, export_bipartite_modularity_certificate
 
 end # module CategoricalEcology

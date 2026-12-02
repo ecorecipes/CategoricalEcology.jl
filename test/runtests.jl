@@ -7,5 +7,6 @@ using CategoricalEcology
     include("test_functors.jl")
     include("test_certificates.jl")
     include("test_aqua.jl")
+    include("test_jet.jl")
     include("test_docstrings.jl")
 end

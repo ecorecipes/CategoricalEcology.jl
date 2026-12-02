@@ -29,8 +29,12 @@ function _to_exact_rat(x::Real, what::AbstractString)
     elseif x isa Rational
         return Rational{BigInt}(numerator(x), denominator(x))
     else
-        throw(CertificateValidationError("exact-rational",
-                                         "$what requires exact Integer or Rational entries, got $(typeof(x))"))
+        throw(
+            CertificateValidationError(
+                "exact-rational",
+                "$what requires exact Integer or Rational entries, got $(typeof(x))"
+            )
+        )
     end
 end
 
@@ -61,54 +65,90 @@ Verify and export an exact rational `"vcg-certificate/1"` witnessing a reverse c
 procurement VCG auction's allocative efficiency, payment-covers-bid, individual rationality,
 and Clarke pivot payment formula over all `2^n` unconstrained subsets.
 """
-function export_vcg_certificate(dest,
-                                benefits::AbstractVector{<:Real},
-                                bids::AbstractVector{<:Real},
-                                winners::AbstractVector{Bool},
-                                payments::AbstractVector{<:Real},
-                                without_i_welfare::AbstractVector{<:Real})
+function export_vcg_certificate(
+        dest,
+        benefits::AbstractVector{<:Real},
+        bids::AbstractVector{<:Real},
+        winners::AbstractVector{Bool},
+        payments::AbstractVector{<:Real},
+        without_i_welfare::AbstractVector{<:Real}
+    )
     n = length(benefits)
-    (length(bids) == n && length(winners) == n && length(payments) == n &&
-     length(without_i_welfare) == n) ||
-        throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                         "all input vectors must have length n = $n"))
-    n <= 12 || throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                                "certificate checker exhaustively enumerates 2^n subsets; require n <= 12"))
+    (
+        length(bids) == n && length(winners) == n && length(payments) == n &&
+            length(without_i_welfare) == n
+    ) ||
+        throw(
+        CertificateValidationError(
+            VCG_CERTIFICATE_SCHEMA,
+            "all input vectors must have length n = $n"
+        )
+    )
+    n <= 12 || throw(
+        CertificateValidationError(
+            VCG_CERTIFICATE_SCHEMA,
+            "certificate checker exhaustively enumerates 2^n subsets; require n <= 12"
+        )
+    )
     b = [_to_exact_rat(x, "benefits") for x in benefits]
     r = [_to_exact_rat(x, "bids") for x in bids]
     p = [_to_exact_rat(x, "payments") for x in payments]
     w_minus = [_to_exact_rat(x, "without_i_welfare") for x in without_i_welfare]
 
     # Exact welfare of winners: sum_{i in winners} (b[i] - r[i])
-    w_star = sum((winners[i] ? (b[i] - r[i]) : zero(Rational{BigInt})) for i in 1:n;
-                 init=zero(Rational{BigInt}))
+    w_star = sum(
+        (winners[i] ? (b[i] - r[i]) : zero(Rational{BigInt})) for i in 1:n;
+        init = zero(Rational{BigInt})
+    )
     # Optimal unconstrained welfare = sum_i max(0, b[i] - r[i])
-    w_opt = sum(max(zero(Rational{BigInt}), b[i] - r[i]) for i in 1:n;
-                init=zero(Rational{BigInt}))
-    w_star == w_opt || throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                                        "winner allocation is not welfare-maximizing: W=$w_star != W_opt=$w_opt"))
+    w_opt = sum(
+        max(zero(Rational{BigInt}), b[i] - r[i]) for i in 1:n;
+        init = zero(Rational{BigInt})
+    )
+    w_star == w_opt || throw(
+        CertificateValidationError(
+            VCG_CERTIFICATE_SCHEMA,
+            "winner allocation is not welfare-maximizing: W=$w_star != W_opt=$w_opt"
+        )
+    )
     for i in 1:n
-        w_opt_minus = sum(j == i ? zero(Rational{BigInt}) :
-                          max(zero(Rational{BigInt}), b[j] - r[j])
-                          for j in 1:n; init=zero(Rational{BigInt}))
+        w_opt_minus = sum(
+            j == i ? zero(Rational{BigInt}) :
+                max(zero(Rational{BigInt}), b[j] - r[j])
+                for j in 1:n; init = zero(Rational{BigInt})
+        )
         w_minus[i] == w_opt_minus ||
-            throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                             "without_i_welfare[$i] = $(w_minus[i]) != exact $w_opt_minus"))
+            throw(
+            CertificateValidationError(
+                VCG_CERTIFICATE_SCHEMA,
+                "without_i_welfare[$i] = $(w_minus[i]) != exact $w_opt_minus"
+            )
+        )
         expected_p = winners[i] ? (r[i] + (w_star - w_minus[i])) : zero(Rational{BigInt})
-        p[i] == expected_p || throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                                               "payments[$i] = $(p[i]) != exact Clarke payment $expected_p"))
+        p[i] == expected_p || throw(
+            CertificateValidationError(
+                VCG_CERTIFICATE_SCHEMA,
+                "payments[$i] = $(p[i]) != exact Clarke payment $expected_p"
+            )
+        )
         if winners[i]
-            p[i] >= r[i] || throw(CertificateValidationError(VCG_CERTIFICATE_SCHEMA,
-                                                             "individual rationality violated at bidder $i"))
+            p[i] >= r[i] || throw(
+                CertificateValidationError(
+                    VCG_CERTIFICATE_SCHEMA,
+                    "individual rationality violated at bidder $i"
+                )
+            )
         end
     end
-    payload = Dict("schema" => VCG_CERTIFICATE_SCHEMA,
-                   "benefits" => [_rat_str(x) for x in b],
-                   "bids" => [_rat_str(x) for x in r],
-                   "winners" => collect(Bool, winners),
-                   "payments" => [_rat_str(x) for x in p],
-                   "without_i_welfare" => [_rat_str(x) for x in w_minus],
-                   "total_welfare" => _rat_str(w_star))
+    payload = Dict(
+        "schema" => VCG_CERTIFICATE_SCHEMA,
+        "benefits" => [_rat_str(x) for x in b],
+        "bids" => [_rat_str(x) for x in r],
+        "winners" => collect(Bool, winners),
+        "payments" => [_rat_str(x) for x in p],
+        "without_i_welfare" => [_rat_str(x) for x in w_minus],
+        "total_welfare" => _rat_str(w_star)
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -120,24 +160,42 @@ Verify and export an exact rational `"shapley-core-certificate/1"` certifying a 
 cooperative game (`coalition_values` indexed by bitmask `0:(2^n - 1)` with `v[0] = 0`) and
 its exact Shapley allocation (plus optional Core membership).
 """
-function export_shapley_core_certificate(dest,
-                                         n_players::Integer,
-                                         coalition_values::AbstractVector{<:Real},
-                                         shapley::AbstractVector{<:Real};
-                                         require_core::Bool=false)
+function export_shapley_core_certificate(
+        dest,
+        n_players::Integer,
+        coalition_values::AbstractVector{<:Real},
+        shapley::AbstractVector{<:Real};
+        require_core::Bool = false
+    )
     n = Int(n_players)
-    (1 <= n <= 8) || throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                                      "require 1 <= n_players <= 8, got $n"))
+    (1 <= n <= 8) || throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "require 1 <= n_players <= 8, got $n"
+        )
+    )
     length(coalition_values) == (1 << n) ||
-        throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                         "coalition_values must have length 2^n = $(1 << n) (including mask 0)"))
+        throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "coalition_values must have length 2^n = $(1 << n) (including mask 0)"
+        )
+    )
     length(shapley) == n ||
-        throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                         "shapley must have length $n"))
+        throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "shapley must have length $n"
+        )
+    )
     v = [_to_exact_rat(x, "coalition_values") for x in coalition_values]
     phi = [_to_exact_rat(x, "shapley") for x in shapley]
-    v[1] == 0 || throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                                  "empty coalition worth v(∅) must be 0"))
+    v[1] == 0 || throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "empty coalition worth v(∅) must be 0"
+        )
+    )
 
     # Exact Shapley formula over bitmasks
     fact = [factorial(big(k)) for k in 0:n]
@@ -153,26 +211,46 @@ function export_shapley_core_certificate(dest,
         end
         exact_phi[i] = acc
     end
-    phi == exact_phi || throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                                         "claimed shapley $phi != exact $exact_phi"))
-    sum(phi) == v[end] || throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                                           "efficiency violated"))
-    in_core_flag = all(begin
-                           s_sum = sum(((mask & (1 << (i - 1))) != 0 ? phi[i] :
-                                        zero(Rational{BigInt}))
-                                       for i in 1:n; init=zero(Rational{BigInt}))
-                           v[mask + 1] <= s_sum
-                       end
-                       for mask in 0:((1 << n) - 1))
+    phi == exact_phi || throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "claimed shapley $phi != exact $exact_phi"
+        )
+    )
+    sum(phi) == v[end] || throw(
+        CertificateValidationError(
+            SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+            "efficiency violated"
+        )
+    )
+    in_core_flag = all(
+        begin
+            s_sum = sum(
+                (
+                    (mask & (1 << (i - 1))) != 0 ? phi[i] :
+                        zero(Rational{BigInt})
+                )
+                    for i in 1:n; init = zero(Rational{BigInt})
+            )
+            v[mask + 1] <= s_sum
+        end
+            for mask in 0:((1 << n) - 1)
+    )
     if require_core && !in_core_flag
-        throw(CertificateValidationError(SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                                         "Shapley allocation is not in the Core"))
+        throw(
+            CertificateValidationError(
+                SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+                "Shapley allocation is not in the Core"
+            )
+        )
     end
-    payload = Dict("schema" => SHAPLEY_CORE_CERTIFICATE_SCHEMA,
-                   "n_players" => n,
-                   "values" => [_rat_str(x) for x in v],
-                   "shapley" => [_rat_str(x) for x in phi],
-                   "in_core" => in_core_flag)
+    payload = Dict(
+        "schema" => SHAPLEY_CORE_CERTIFICATE_SCHEMA,
+        "n_players" => n,
+        "values" => [_rat_str(x) for x in v],
+        "shapley" => [_rat_str(x) for x in phi],
+        "in_core" => in_core_flag
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -185,50 +263,70 @@ Faith's Phylogenetic Diversity submodularity `PD(A ∪ B) + PD(A ∩ B) ≤ PD(A
 `support[i]` is the 0-indexed list of ancestor edge indices for taxon `i` (1-indexed input
 automatically converted to 0-indexed JSON for Lean `Fin`).
 """
-function export_faith_pd_certificate(dest,
-                                     edge_weights::AbstractVector{<:Real},
-                                     support::AbstractVector{<:AbstractVector{<:Integer}},
-                                     set_a::AbstractVector{<:Integer},
-                                     set_b::AbstractVector{<:Integer})
+function export_faith_pd_certificate(
+        dest,
+        edge_weights::AbstractVector{<:Real},
+        support::AbstractVector{<:AbstractVector{<:Integer}},
+        set_a::AbstractVector{<:Integer},
+        set_b::AbstractVector{<:Integer}
+    )
     m = length(edge_weights)
     n = length(support)
     w = [_to_exact_rat(x, "edge_weights") for x in edge_weights]
-    all(>=(0), w) || throw(CertificateValidationError(FAITH_PD_CERTIFICATE_SCHEMA,
-                                                      "edge_weights must be non-negative"))
+    all(>=(0), w) || throw(
+        CertificateValidationError(
+            FAITH_PD_CERTIFICATE_SCHEMA,
+            "edge_weights must be non-negative"
+        )
+    )
     sup0 = [sort!(unique([Int(e) - 1 for e in s])) for s in support]
     for s in sup0, e in s
-        (0 <= e < m) || throw(CertificateValidationError(FAITH_PD_CERTIFICATE_SCHEMA,
-                                                         "edge index out of range 1:$m"))
+        (0 <= e < m) || throw(
+            CertificateValidationError(
+                FAITH_PD_CERTIFICATE_SCHEMA,
+                "edge index out of range 1:$m"
+            )
+        )
     end
     a0 = sort!(unique([Int(x) - 1 for x in set_a]))
     b0 = sort!(unique([Int(x) - 1 for x in set_b]))
     for x in vcat(a0, b0)
-        (0 <= x < n) || throw(CertificateValidationError(FAITH_PD_CERTIFICATE_SCHEMA,
-                                                         "taxon index out of range 1:$n"))
+        (0 <= x < n) || throw(
+            CertificateValidationError(
+                FAITH_PD_CERTIFICATE_SCHEMA,
+                "taxon index out of range 1:$n"
+            )
+        )
     end
     function pd_of(xs)
         active = Set{Int}()
         for x in xs, e in sup0[x + 1]
             push!(active, e)
         end
-        return sum((w[e + 1] for e in active); init=zero(Rational{BigInt}))
+        return sum((w[e + 1] for e in active); init = zero(Rational{BigInt}))
     end
     pd_a = pd_of(a0)
     pd_b = pd_of(b0)
     pd_u = pd_of(union(a0, b0))
     pd_i = pd_of(intersect(a0, b0))
     pd_u + pd_i <= pd_a + pd_b ||
-        throw(CertificateValidationError(FAITH_PD_CERTIFICATE_SCHEMA,
-                                         "submodularity violated"))
-    payload = Dict("schema" => FAITH_PD_CERTIFICATE_SCHEMA,
-                   "edge_weights" => [_rat_str(x) for x in w],
-                   "support" => sup0,
-                   "set_a" => a0,
-                   "set_b" => b0,
-                   "pd_a" => _rat_str(pd_a),
-                   "pd_b" => _rat_str(pd_b),
-                   "pd_union" => _rat_str(pd_u),
-                   "pd_inter" => _rat_str(pd_i))
+        throw(
+        CertificateValidationError(
+            FAITH_PD_CERTIFICATE_SCHEMA,
+            "submodularity violated"
+        )
+    )
+    payload = Dict(
+        "schema" => FAITH_PD_CERTIFICATE_SCHEMA,
+        "edge_weights" => [_rat_str(x) for x in w],
+        "support" => sup0,
+        "set_a" => a0,
+        "set_b" => b0,
+        "pd_a" => _rat_str(pd_a),
+        "pd_b" => _rat_str(pd_b),
+        "pd_union" => _rat_str(pd_u),
+        "pd_inter" => _rat_str(pd_i)
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -241,63 +339,102 @@ Verify and export an exact rational `"mtt-monotonicity-certificate/1"` certifyin
 fuel breaks / prescribed burns increasing directed travel-time matrix `cost_before ≤ cost_after`
 yield exact shortest-path arrival times satisfying `arrival_before ≤ arrival_after` everywhere.
 """
-function export_mtt_monotonicity_certificate(dest,
-                                             cost_before::AbstractMatrix{<:Real},
-                                             cost_after::AbstractMatrix{<:Real},
-                                             ignitions::AbstractVector{<:Integer},
-                                             arrival_before::AbstractVector{<:Real},
-                                             arrival_after::AbstractVector{<:Real})
+function export_mtt_monotonicity_certificate(
+        dest,
+        cost_before::AbstractMatrix{<:Real},
+        cost_after::AbstractMatrix{<:Real},
+        ignitions::AbstractVector{<:Integer},
+        arrival_before::AbstractVector{<:Real},
+        arrival_after::AbstractVector{<:Real}
+    )
     n = size(cost_before, 1)
-    (size(cost_before) == (n, n) && size(cost_after) == (n, n) &&
-     length(arrival_before) == n && length(arrival_after) == n) ||
-        throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                         "dimension mismatch for n = $n"))
+    (
+        size(cost_before) == (n, n) && size(cost_after) == (n, n) &&
+            length(arrival_before) == n && length(arrival_after) == n
+    ) ||
+        throw(
+        CertificateValidationError(
+            MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+            "dimension mismatch for n = $n"
+        )
+    )
     cb = [_to_exact_rat(cost_before[i, j], "cost_before") for i in 1:n, j in 1:n]
     ca = [_to_exact_rat(cost_after[i, j], "cost_after") for i in 1:n, j in 1:n]
     tb = [_to_exact_rat(x, "arrival_before") for x in arrival_before]
     ta = [_to_exact_rat(x, "arrival_after") for x in arrival_after]
     ig0 = sort!(unique([Int(x) - 1 for x in ignitions]))
-    isempty(ig0) && throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                                     "ignitions must be non-empty"))
+    isempty(ig0) && throw(
+        CertificateValidationError(
+            MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+            "ignitions must be non-empty"
+        )
+    )
     for i in 1:n, j in 1:n
         cb[i, j] >= 0 ||
-            throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                             "negative travel time in cost_before"))
+            throw(
+            CertificateValidationError(
+                MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                "negative travel time in cost_before"
+            )
+        )
         (i == j || cb[i, j] > 0) ||
-            throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                             "off-diagonal travel time cost_before[$i,$j] must be strictly positive"))
+            throw(
+            CertificateValidationError(
+                MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                "off-diagonal travel time cost_before[$i,$j] must be strictly positive"
+            )
+        )
         cb[i, j] <= ca[i, j] ||
-            throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                             "cost_after[$i,$j] < cost_before[$i,$j]"))
+            throw(
+            CertificateValidationError(
+                MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                "cost_after[$i,$j] < cost_before[$i,$j]"
+            )
+        )
     end
     for i in 1:n
         tb[i] <= ta[i] ||
-            throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                             "monotonicity violated at cell $i: $(tb[i]) > $(ta[i])"))
+            throw(
+            CertificateValidationError(
+                MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                "monotonicity violated at cell $i: $(tb[i]) > $(ta[i])"
+            )
+        )
     end
     # Verify exact Bellman-Ford fixed-point arrival times for both landscapes
     function verify_fp(C, Tvec, label)
         for u in 1:n
             if (u - 1) in ig0
                 Tvec[u] == 0 ||
-                    throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                                     "$label ignition cell $u has arrival $(Tvec[u]) != 0"))
+                    throw(
+                    CertificateValidationError(
+                        MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                        "$label ignition cell $u has arrival $(Tvec[u]) != 0"
+                    )
+                )
             else
                 best = minimum(Tvec[v] + C[v, u] for v in 1:n if v != u)
                 Tvec[u] == best ||
-                    throw(CertificateValidationError(MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                                                     "$label cell $u arrival $(Tvec[u]) != Bellman fixed point $best"))
+                    throw(
+                    CertificateValidationError(
+                        MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+                        "$label cell $u arrival $(Tvec[u]) != Bellman fixed point $best"
+                    )
+                )
             end
         end
+        return
     end
     verify_fp(cb, tb, "before")
     verify_fp(ca, ta, "after")
-    payload = Dict("schema" => MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
-                   "cost_before" => [[_rat_str(cb[i, j]) for j in 1:n] for i in 1:n],
-                   "cost_after" => [[_rat_str(ca[i, j]) for j in 1:n] for i in 1:n],
-                   "ignitions" => ig0,
-                   "arrival_before" => [_rat_str(x) for x in tb],
-                   "arrival_after" => [_rat_str(x) for x in ta])
+    payload = Dict(
+        "schema" => MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
+        "cost_before" => [[_rat_str(cb[i, j]) for j in 1:n] for i in 1:n],
+        "cost_after" => [[_rat_str(ca[i, j]) for j in 1:n] for i in 1:n],
+        "ignitions" => ig0,
+        "arrival_before" => [_rat_str(x) for x in tb],
+        "arrival_after" => [_rat_str(x) for x in ta]
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -311,31 +448,53 @@ exponent `M = ∑ m_k > 0`): updating every expert by `likelihood` and product-p
 exponents `m_k` produces the exact same posterior as product-pooling first and updating by
 `likelihood .^ M` (matching `CategoricalEcologyProofs.prodPool_external_bayesianity`).
 """
-function export_pooling_bayesianity_certificate(dest,
-                                                experts::AbstractMatrix{<:Real},
-                                                exponents::AbstractVector{<:Integer},
-                                                likelihood::AbstractVector{<:Real})
+function export_pooling_bayesianity_certificate(
+        dest,
+        experts::AbstractMatrix{<:Real},
+        exponents::AbstractVector{<:Integer},
+        likelihood::AbstractVector{<:Real}
+    )
     K, n = size(experts)
     (length(exponents) == K && length(likelihood) == n) ||
-        throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                         "dimension mismatch"))
+        throw(
+        CertificateValidationError(
+            POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+            "dimension mismatch"
+        )
+    )
     exps = Int.(collect(exponents))
     (all(>=(0), exps) && sum(exps) > 0) ||
-        throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                         "exponents must be non-negative integers with positive sum"))
+        throw(
+        CertificateValidationError(
+            POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+            "exponents must be non-negative integers with positive sum"
+        )
+    )
     P = [_to_exact_rat(experts[k, j], "experts") for k in 1:K, j in 1:n]
     L = [_to_exact_rat(x, "likelihood") for x in likelihood]
     for k in 1:K
         all(>(0), P[k, :]) ||
-            throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                             "experts must be strictly positive"))
+            throw(
+            CertificateValidationError(
+                POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+                "experts must be strictly positive"
+            )
+        )
         sum(P[k, :]) == 1 ||
-            throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                             "expert $k must sum to 1"))
+            throw(
+            CertificateValidationError(
+                POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+                "expert $k must sum to 1"
+            )
+        )
     end
     all(>(0), L) ||
-        throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                         "likelihood must be strictly positive"))
+        throw(
+        CertificateValidationError(
+            POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+            "likelihood must be strictly positive"
+        )
+    )
 
     M = sum(exps)
     # Path 1: pool with weights exps/M (unnormalized ∏_k P[k,j]^exps[k]), then multiply by L^M and normalize
@@ -357,13 +516,19 @@ function export_pooling_bayesianity_certificate(dest,
     unnorm_p2 = [prod(upd[k, j]^exps[k] for k in 1:K) for j in 1:n]
     p2 = [u // sum(unnorm_p2) for u in unnorm_p2]
 
-    p1 == p2 || throw(CertificateValidationError(POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                                                 "external Bayesianity mismatch"))
-    payload = Dict("schema" => POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
-                   "experts" => [[_rat_str(P[k, j]) for j in 1:n] for k in 1:K],
-                   "exponents" => exps,
-                   "likelihood" => [_rat_str(x) for x in L],
-                   "posterior" => [_rat_str(x) for x in p1])
+    p1 == p2 || throw(
+        CertificateValidationError(
+            POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+            "external Bayesianity mismatch"
+        )
+    )
+    payload = Dict(
+        "schema" => POOLING_BAYESIANITY_CERTIFICATE_SCHEMA,
+        "experts" => [[_rat_str(P[k, j]) for j in 1:n] for k in 1:K],
+        "exponents" => exps,
+        "likelihood" => [_rat_str(x) for x in L],
+        "posterior" => [_rat_str(x) for x in p1]
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -376,34 +541,54 @@ that `coarse_channel == garbling * fine_channel` with column-stochastic `fine_ch
 `coarse_channel`, and `garbling` over `ℚ` (implying `EVSI(coarse) ≤ EVSI(fine)` for every
 decision problem and prior by `CategoricalEcologyProofs.Certificate.RawBlackwellMonitoring.accepts_sound`).
 """
-function export_blackwell_monitoring_certificate(dest,
-                                                 fine_channel::AbstractMatrix{<:Real},
-                                                 coarse_channel::AbstractMatrix{<:Real},
-                                                 garbling::AbstractMatrix{<:Real})
+function export_blackwell_monitoring_certificate(
+        dest,
+        fine_channel::AbstractMatrix{<:Real},
+        coarse_channel::AbstractMatrix{<:Real},
+        garbling::AbstractMatrix{<:Real}
+    )
     ny_f, ns = size(fine_channel)
     ny_c, ns2 = size(coarse_channel)
     (ns == ns2 && size(garbling) == (ny_c, ny_f)) ||
-        throw(CertificateValidationError(BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-                                         "incompatible channel/garbling dimensions"))
+        throw(
+        CertificateValidationError(
+            BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+            "incompatible channel/garbling dimensions"
+        )
+    )
     F = [_to_exact_rat(fine_channel[i, j], "fine_channel") for i in 1:ny_f, j in 1:ns]
     C = [_to_exact_rat(coarse_channel[i, j], "coarse_channel") for i in 1:ny_c, j in 1:ns]
     G = [_to_exact_rat(garbling[i, j], "garbling") for i in 1:ny_c, j in 1:ny_f]
     for (M, nm) in ((F, "fine_channel"), (C, "coarse_channel"), (G, "garbling"))
         for col in 1:size(M, 2)
             all(>=(0), M[:, col]) ||
-                throw(CertificateValidationError(BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-                                                 "negative entry in $nm column $col"))
+                throw(
+                CertificateValidationError(
+                    BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+                    "negative entry in $nm column $col"
+                )
+            )
             sum(M[:, col]) == 1 ||
-                throw(CertificateValidationError(BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-                                                 "$nm column $col does not sum to 1"))
+                throw(
+                CertificateValidationError(
+                    BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+                    "$nm column $col does not sum to 1"
+                )
+            )
         end
     end
-    G * F == C || throw(CertificateValidationError(BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-                                                   "garbling * fine_channel != coarse_channel"))
-    payload = Dict("schema" => BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-                   "fine" => [[_rat_str(F[i, j]) for j in 1:ns] for i in 1:ny_f],
-                   "coarse" => [[_rat_str(C[i, j]) for j in 1:ns] for i in 1:ny_c],
-                   "garbling" => [[_rat_str(G[i, j]) for j in 1:ny_f] for i in 1:ny_c])
+    G * F == C || throw(
+        CertificateValidationError(
+            BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+            "garbling * fine_channel != coarse_channel"
+        )
+    )
+    payload = Dict(
+        "schema" => BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
+        "fine" => [[_rat_str(F[i, j]) for j in 1:ns] for i in 1:ny_f],
+        "coarse" => [[_rat_str(C[i, j]) for j in 1:ns] for i in 1:ny_c],
+        "garbling" => [[_rat_str(G[i, j]) for j in 1:ny_f] for i in 1:ny_c]
+    )
     return _write_cert_json(dest, payload)
 end
 
@@ -418,20 +603,34 @@ exact cumulative genetic variance retention `Q_T = ∏_t (1 - 1 / (ploidy * N_e(
 `N_e^(T),exact ≤ N_e^(T),harmonic` by
 `CategoricalEcologyProofs.Certificate.RawBottleneckNeBound.accepts_sound`).
 """
-function export_bottleneck_ne_certificate(dest,
-                                          ne_values::AbstractVector{<:Real};
-                                          ploidy::Integer=2)
+function export_bottleneck_ne_certificate(
+        dest,
+        ne_values::AbstractVector{<:Real};
+        ploidy::Integer = 2
+    )
     p = Int(ploidy)
-    p >= 1 || throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                                               "ploidy must be >= 1, got $p"))
+    p >= 1 || throw(
+        CertificateValidationError(
+            BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+            "ploidy must be >= 1, got $p"
+        )
+    )
     isempty(ne_values) &&
-        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                                         "ne_values must be non-empty"))
+        throw(
+        CertificateValidationError(
+            BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+            "ne_values must be non-empty"
+        )
+    )
     nes = [_to_exact_rat(x, "ne_values") for x in ne_values]
     inv_p = Rational{BigInt}(1, p)
     for (t, n) in enumerate(nes)
-        n > inv_p || throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                                                      "ne_values[$t] = $n must exceed 1 / ploidy = $inv_p"))
+        n > inv_p || throw(
+            CertificateValidationError(
+                BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+                "ne_values[$t] = $n must exceed 1 / ploidy = $inv_p"
+            )
+        )
     end
     T = length(nes)
     p_big = BigInt(p)
@@ -440,22 +639,32 @@ function export_bottleneck_ne_certificate(dest,
     ne_harm = Rational{BigInt}(T) / inv_sum
     harm_pow = (one(Rational{BigInt}) - one(Rational{BigInt}) / (p_big * ne_harm))^T
     (zero(Rational{BigInt}) < Q_T <= one(Rational{BigInt})) ||
-        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                                         "exact_retention $Q_T outside (0, 1]"))
+        throw(
+        CertificateValidationError(
+            BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+            "exact_retention $Q_T outside (0, 1]"
+        )
+    )
     Q_T <= harm_pow ||
-        throw(CertificateValidationError(BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                                         "bottleneck AM-GM inequality violated: $Q_T > $harm_pow"))
-    payload = Dict("schema" => BOTTLENECK_NE_CERTIFICATE_SCHEMA,
-                   "ploidy" => p,
-                   "ne_values" => [_rat_str(n) for n in nes],
-                   "exact_retention" => _rat_str(Q_T),
-                   "harmonic_ne" => _rat_str(ne_harm),
-                   "harmonic_retention_pow" => _rat_str(harm_pow))
+        throw(
+        CertificateValidationError(
+            BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+            "bottleneck AM-GM inequality violated: $Q_T > $harm_pow"
+        )
+    )
+    payload = Dict(
+        "schema" => BOTTLENECK_NE_CERTIFICATE_SCHEMA,
+        "ploidy" => p,
+        "ne_values" => [_rat_str(n) for n in nes],
+        "exact_retention" => _rat_str(Q_T),
+        "harmonic_ne" => _rat_str(ne_harm),
+        "harmonic_retention_pow" => _rat_str(harm_pow)
+    )
     return _write_cert_json(dest, payload)
 end
 
 function export_bottleneck_ne_certificate(dest, m::BottleneckRetentionMonoid)
-    return export_bottleneck_ne_certificate(dest, m.ne_values; ploidy=m.ploidy)
+    return export_bottleneck_ne_certificate(dest, m.ne_values; ploidy = m.ploidy)
 end
 
 # 8. Barber bipartite modularity null-model certificate (`bipartite-modularity-null/1`)
@@ -470,71 +679,115 @@ Barber's (2007) bipartite modularity matrix null-model balance (`∑_j B_{ij} = 
 exact modularity bounds `-1 ≤ Q_B ≤ 1` (by
 `CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound`).
 """
-function export_bipartite_modularity_certificate(dest,
-                                                 A::AbstractMatrix{<:Real},
-                                                 row_modules::AbstractVector{<:Integer},
-                                                 col_modules::AbstractVector{<:Integer})
+function export_bipartite_modularity_certificate(
+        dest,
+        A::AbstractMatrix{<:Real},
+        row_modules::AbstractVector{<:Integer},
+        col_modules::AbstractVector{<:Integer}
+    )
     R, C = size(A)
     (R > 0 && C > 0) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "matrix A must be non-empty"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "matrix A must be non-empty"
+        )
+    )
     (length(row_modules) == R && length(col_modules) == C) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "module vector lengths ($(length(row_modules)), $(length(col_modules))) != ($R, $C)"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "module vector lengths ($(length(row_modules)), $(length(col_modules))) != ($R, $C)"
+        )
+    )
     rm = Int.(collect(row_modules))
     cm = Int.(collect(col_modules))
     (all(>=(0), rm) && all(>=(0), cm)) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "module labels must be non-negative integers"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "module labels must be non-negative integers"
+        )
+    )
     M = [_to_exact_rat(A[i, j], "matrix") for i in 1:R, j in 1:C]
     all(>=(zero(Rational{BigInt})), M) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "matrix entries must be non-negative"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "matrix entries must be non-negative"
+        )
+    )
     m = sum(M)
     m > zero(Rational{BigInt}) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "total interaction weight m must be strictly positive"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "total interaction weight m must be strictly positive"
+        )
+    )
     k = [sum(M[i, :]) for i in 1:R]
     d = [sum(M[:, j]) for j in 1:C]
     B = [M[i, j] - (k[i] * d[j]) / m for i in 1:R, j in 1:C]
     for i in 1:R
         sum(B[i, :]) == 0 ||
-            throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                             "row $i Barber null-model sum is non-zero"))
+            throw(
+            CertificateValidationError(
+                BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                "row $i Barber null-model sum is non-zero"
+            )
+        )
     end
     for j in 1:C
         sum(B[:, j]) == 0 ||
-            throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                             "column $j Barber null-model sum is non-zero"))
+            throw(
+            CertificateValidationError(
+                BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+                "column $j Barber null-model sum is non-zero"
+            )
+        )
     end
     sum(B) == 0 ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "total Barber null-model sum is non-zero"))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "total Barber null-model sum is non-zero"
+        )
+    )
     acc = zero(Rational{BigInt})
     for i in 1:R, j in 1:C
         rm[i] == cm[j] && (acc += B[i, j])
     end
     Q_B = acc / m
     (-one(Rational{BigInt}) <= Q_B <= one(Rational{BigInt})) ||
-        throw(CertificateValidationError(BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                                         "modularity $Q_B outside [-1, 1]"))
-    payload = Dict("schema" => BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-                   "matrix" => [[_rat_str(M[i, j]) for j in 1:C] for i in 1:R],
-                   "row_modules" => rm,
-                   "col_modules" => cm,
-                   "total_weight" => _rat_str(m),
-                   "modularity" => _rat_str(Q_B))
+        throw(
+        CertificateValidationError(
+            BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+            "modularity $Q_B outside [-1, 1]"
+        )
+    )
+    payload = Dict(
+        "schema" => BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+        "matrix" => [[_rat_str(M[i, j]) for j in 1:C] for i in 1:R],
+        "row_modules" => rm,
+        "col_modules" => cm,
+        "total_weight" => _rat_str(m),
+        "modularity" => _rat_str(Q_B)
+    )
     return _write_cert_json(dest, payload)
 end
 
-function export_bipartite_modularity_certificate(dest,
-                                                 c::OpenBipartiteCospan,
-                                                 row_modules::AbstractVector{<:Integer},
-                                                 col_modules::AbstractVector{<:Integer};
-                                                 denominator_limit::Integer=10_000)
+function export_bipartite_modularity_certificate(
+        dest,
+        c::OpenBipartiteCospan,
+        row_modules::AbstractVector{<:Integer},
+        col_modules::AbstractVector{<:Integer};
+        denominator_limit::Integer = 10_000
+    )
     tol = 1.0 / Float64(denominator_limit)
     R, C = size(c.weights)
-    M = Rational{BigInt}[rationalize(BigInt, c.weights[i, j]; tol=tol)
-                         for i in 1:R, j in 1:C]
+    M = Rational{BigInt}[
+        rationalize(BigInt, c.weights[i, j]; tol = tol)
+            for i in 1:R, j in 1:C
+    ]
     return export_bipartite_modularity_certificate(dest, M, row_modules, col_modules)
 end
