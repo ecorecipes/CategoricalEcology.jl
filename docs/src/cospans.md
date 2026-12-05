@@ -4,7 +4,7 @@ CurrentModule = CategoricalEcology
 
 # Structured & Decorated Ecological Cospans
 
-All six open ecological network types inherit from [`AbstractOpenEcologicalSystem`](@ref)
+All seven open ecological network types inherit from [`AbstractOpenEcologicalSystem`](@ref)
 and share the Catlab interface `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose`
 (also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`), and `oapply`:
 
@@ -25,3 +25,7 @@ and share the Catlab interface `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, 
   bipartite-preserving gluing, Barber null-model balance auditing
   ([`barber_modularity_audit`](@ref)), and mutualistic feasibility cones
   ([`mutualistic_feasibility_cone`](@ref)).
+- [`OpenTransferCospan`](@ref): Cross-taxon proxy transfer cospans from
+  `EcologicalMetaAnalysis.ProxyTransferModel` via [`meta_transfer_cospan`](@ref), composing
+  directional bias shift intervals by Minkowski addition and variance inflation
+  multiplicatively.

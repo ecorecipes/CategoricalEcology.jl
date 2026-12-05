@@ -22,6 +22,8 @@ const BLACKWELL_MONITORING_CERTIFICATE_SCHEMA = "blackwell-monitoring-certificat
 const BOTTLENECK_NE_CERTIFICATE_SCHEMA = "bottleneck-ne-bound/1"
 """Schema identifier `"bipartite-modularity-null/1"` for Barber bipartite modularity null-model certificates."""
 const BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA = "bipartite-modularity-null/1"
+"""Schema identifier `"provenance-pooling-bound/1"` for Wave 7 provenance meet-semilattice & IVW pooling bound certificates."""
+const PROVENANCE_POOLING_CERTIFICATE_SCHEMA = "provenance-pooling-bound/1"
 
 function _to_exact_rat(x::Real, what::AbstractString)
     if x isa Integer
@@ -790,4 +792,142 @@ function export_bipartite_modularity_certificate(
             for i in 1:R, j in 1:C
     ]
     return export_bipartite_modularity_certificate(dest, M, row_modules, col_modules)
+end
+
+# 9. Wave 7 provenance meet-semilattice & IVW pooling bound (`provenance-pooling-bound/1`)
+"""
+    export_provenance_pooling_certificate(dest, grades, effects, variances)
+    export_provenance_pooling_certificate(dest, lat::ProvenanceGradeLattice,
+                                          F::MetaPoolingFunctor; denominator_limit=10_000)
+
+Verify and export an exact rational `"provenance-pooling-bound/1"` certificate jointly
+witnessing:
+1. **Bounded meet-semilattice provenance monotonicity**: `composite_grade = ⋀_i grades[i]`
+   never upgrades any constituent grade and absorbs `:knowledge_gap`.
+2. **Exact rational inverse-variance pooling convexity & contraction**: strictly positive
+   study variances `variances[i] > 0` yield normalized weights `∑ w_i = 1`, pooled mean
+   `min_i y_i ≤ μ̂ ≤ max_i y_i`, and contracted pooled variance `0 < V_pool ≤ variances[i]`
+   for every study `i` (by `CategoricalEcologyProofs.Certificate.RawProvenancePooling.accepts_sound`).
+"""
+function export_provenance_pooling_certificate(
+        dest,
+        grades::AbstractVector{Symbol},
+        effects::AbstractVector{<:Real},
+        variances::AbstractVector{<:Real}
+    )
+    gvec = Symbol[]
+    for g in grades
+        g in _EVIDENCE_GRADE_ORDER ||
+            throw(
+            CertificateValidationError(
+                PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+                "invalid evidence grade :$g; expected one of $_EVIDENCE_GRADE_ORDER"
+            )
+        )
+        push!(gvec, g)
+    end
+    comp_grade = meet_evidence_grade(gvec)
+    comp_rank = _evidence_grade_rank(comp_grade)
+    for g in gvec
+        comp_rank <= _evidence_grade_rank(g) ||
+            throw(
+            CertificateValidationError(
+                PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+                "composite grade :$comp_grade exceeds constituent grade :$g"
+            )
+        )
+    end
+    if (:knowledge_gap in gvec) && (comp_grade !== :knowledge_gap)
+        throw(
+            CertificateValidationError(
+                PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+                "knowledge_gap absorption violated: got :$comp_grade"
+            )
+        )
+    end
+
+    k = length(effects)
+    k >= 1 || throw(
+        CertificateValidationError(
+            PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+            "effects must be non-empty"
+        )
+    )
+    length(variances) == k ||
+        throw(
+        CertificateValidationError(
+            PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+            "variances length $(length(variances)) != $k"
+        )
+    )
+    ys = [_to_exact_rat(x, "effects") for x in effects]
+    vs = [_to_exact_rat(x, "variances") for x in variances]
+    for (i, v) in enumerate(vs)
+        v > zero(Rational{BigInt}) ||
+            throw(
+            CertificateValidationError(
+                PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+                "variances[$i] = $v must be strictly positive"
+            )
+        )
+    end
+    precs = Rational{BigInt}[one(Rational{BigInt}) / v for v in vs]
+    tot_prec = sum(precs)
+    ws = Rational{BigInt}[p / tot_prec for p in precs]
+    mu = sum(ws[i] * ys[i] for i in 1:k)
+    pvar = one(Rational{BigInt}) / tot_prec
+
+    sum(ws) == one(Rational{BigInt}) ||
+        throw(
+        CertificateValidationError(
+            PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+            "IVW weights do not sum to 1"
+        )
+    )
+    (minimum(ys) <= mu <= maximum(ys)) ||
+        throw(
+        CertificateValidationError(
+            PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+            "pooled mean $mu outside [$(minimum(ys)), $(maximum(ys))]"
+        )
+    )
+    (pvar > zero(Rational{BigInt}) && all(v -> pvar <= v, vs)) ||
+        throw(
+        CertificateValidationError(
+            PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+            "pooled variance $pvar failed contraction bound against study variances"
+        )
+    )
+    payload = Dict(
+        "schema" => PROVENANCE_POOLING_CERTIFICATE_SCHEMA,
+        "grades" => String[String(g) for g in gvec],
+        "composite_grade" => String(comp_grade),
+        "effects" => [_rat_str(y) for y in ys],
+        "variances" => [_rat_str(v) for v in vs],
+        "weights" => [_rat_str(w) for w in ws],
+        "pooled_mean" => _rat_str(mu),
+        "pooled_variance" => _rat_str(pvar)
+    )
+    return _write_cert_json(dest, payload)
+end
+
+function export_provenance_pooling_certificate(
+        dest,
+        lat::ProvenanceGradeLattice,
+        F::MetaPoolingFunctor{T};
+        denominator_limit::Integer = 10_000
+    ) where {T <: Union{AbstractFloat, Rational}}
+    if T <: Rational
+        ys = Rational{BigInt}[Rational{BigInt}(y) for y in F.effects]
+        vs = Rational{BigInt}[Rational{BigInt}(v) for v in F.variances]
+        return export_provenance_pooling_certificate(dest, lat.grades, ys, vs)
+    else
+        tol = 1.0 / Float64(denominator_limit)
+        ys = Rational{BigInt}[rationalize(BigInt, Float64(y); tol = tol) for y in F.effects]
+        vs = Rational{BigInt}[
+            max(Rational{BigInt}(1, denominator_limit), rationalize(BigInt, Float64(v); tol = tol))
+                for v in F.variances
+        ]
+        return export_provenance_pooling_certificate(dest, lat.grades, ys, vs)
+    end
 end

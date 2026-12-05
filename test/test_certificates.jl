@@ -252,4 +252,47 @@ using JSON
             ]
         )
     end
+
+    @testset "9. provenance-pooling-bound/1" begin
+        grades = [:empirical, :meta_analysis, :proxy_taxon]
+        ys = Rational{Int}[1 // 2, 3 // 2, 5 // 2]
+        vs = Rational{Int}[1 // 4, 1 // 2, 1 // 1]
+        txt = export_provenance_pooling_certificate(nothing, grades, ys, vs)
+        parsed = JSON.parse(txt)
+        @test parsed["schema"] == PROVENANCE_POOLING_CERTIFICATE_SCHEMA
+        @test parsed["composite_grade"] == "proxy_taxon"
+        @test parsed["weights"] == ["4/7", "2/7", "1/7"]
+        @test parsed["pooled_mean"] == "15/14"
+        @test parsed["pooled_variance"] == "1/7"
+
+        # Tamper grade upgrade, pooled mean, pooled variance, and weights
+        _check_roundtrip(txt, d -> (d["composite_grade"] = "empirical"))
+        _check_roundtrip(txt, d -> (d["pooled_mean"] = "2"))
+        _check_roundtrip(txt, d -> (d["pooled_variance"] = "1/2"))
+        _check_roundtrip(txt, d -> (d["weights"][1] = "5/7"))
+
+        # Knowledge-gap absorption case
+        txt_gap = export_provenance_pooling_certificate(
+            nothing, [:empirical, :knowledge_gap, :meta_analysis], ys, vs
+        )
+        @test JSON.parse(txt_gap)["composite_grade"] == "knowledge_gap"
+        _check_roundtrip(txt_gap, d -> (d["composite_grade"] = "meta_analysis"))
+
+        # Export from (ProvenanceGradeLattice, MetaPoolingFunctor)
+        lat = ProvenanceGradeLattice(grades)
+        F_rat = meta_pooling_morphism(ys, vs)
+        txt_fun = export_provenance_pooling_certificate(nothing, lat, F_rat)
+        @test JSON.parse(txt_fun) == parsed
+
+        # Invalid inputs rejected before export
+        @test_throws CertificateValidationError export_provenance_pooling_certificate(
+            nothing, [:bogus_grade], ys, vs
+        )
+        @test_throws CertificateValidationError export_provenance_pooling_certificate(
+            nothing, grades, ys, Rational{Int}[0 // 1, 1 // 2, 1 // 1]
+        )
+        @test_throws CertificateValidationError export_provenance_pooling_certificate(
+            nothing, grades, [0.5, 1.5, 2.5], [0.25, 0.5, 1.0]
+        )
+    end
 end

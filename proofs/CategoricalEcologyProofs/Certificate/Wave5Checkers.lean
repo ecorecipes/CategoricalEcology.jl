@@ -4,6 +4,7 @@ import CategoricalEcologyProofs.Finite.OpinionPooling
 import CategoricalEcologyProofs.Finite.BlackwellMonitoring
 import CategoricalEcologyProofs.Finite.EffectivePopulationSize
 import CategoricalEcologyProofs.Finite.BipartiteNetworks
+import CategoricalEcologyProofs.Finite.Wave7Categorical
 import DecisionAnalysisProofs.Certificate.Check
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Factorial.Basic
@@ -612,5 +613,73 @@ theorem RawBipartiteModularityNull.accepts_sound (r : RawBipartiteModularityNull
           htw, hmod, ?_, ?_⟩
   · rw [hmod]; exact barberModularity_bounds hnn hm_pos r.rMod r.cMod
   · rw [hmod]; exact barberModularity_abs_le_one hnn hm_pos r.rMod r.cMod
+
+/-! ### 9. Wave 7 provenance meet-semilattice & IVW pooling bound (`"provenance-pooling-bound/1"`) -/
+
+structure RawProvenancePooling where
+  grades : List EvidenceGrade
+  compositeGrade : EvidenceGrade
+  effects : List ℚ
+  variances : List ℚ
+  weights : List ℚ
+  pooledMean : ℚ
+  pooledVariance : ℚ
+
+def RawProvenancePooling.k (r : RawProvenancePooling) : ℕ := r.effects.length
+
+def RawProvenancePooling.y (r : RawProvenancePooling) : Fin r.k → ℚ := vec r.effects r.k
+def RawProvenancePooling.v (r : RawProvenancePooling) : Fin r.k → ℚ := vec r.variances r.k
+def RawProvenancePooling.w (r : RawProvenancePooling) : Fin r.k → ℚ := vec r.weights r.k
+
+def RawProvenancePooling.Accepts (r : RawProvenancePooling) : Prop :=
+  0 < r.k ∧
+  r.variances.length = r.k ∧
+  r.weights.length = r.k ∧
+  (∀ i : Fin r.k, 0 < r.v i) ∧
+  r.compositeGrade = meetGradeList r.grades ∧
+  (∀ i : Fin r.k, r.w i = ivwWeight r.v i) ∧
+  r.pooledMean = ivwPooledMean r.y r.v ∧
+  r.pooledVariance = ivwPooledVar r.v
+
+instance (r : RawProvenancePooling) : Decidable r.Accepts := by
+  unfold RawProvenancePooling.Accepts; infer_instance
+
+def checkProvenancePooling (r : RawProvenancePooling) : Bool := decide r.Accepts
+
+/-- Soundness of `"provenance-pooling-bound/1"`: if accepted, the composite evidence grade
+satisfies meet-semilattice downward monotonicity (`rank composite ≤ rank g` for every
+constituent grade `g`) and `:knowledge_gap` absorption, while the inverse-variance pooling
+weights are strictly positive and sum to `1`, the pooled mean lies within `[min_i y_i, max_i y_i]`,
+and the pooled variance is strictly positive and contracts below every study variance `v_i`. -/
+theorem RawProvenancePooling.accepts_sound (r : RawProvenancePooling)
+    (h : checkProvenancePooling r = true) :
+    (∀ g ∈ r.grades, r.compositeGrade.rank ≤ g.rank) ∧
+    (.knowledgeGap ∈ r.grades → r.compositeGrade = .knowledgeGap) ∧
+    (∀ i : Fin r.k, 0 < r.w i) ∧
+    (∑ i : Fin r.k, r.w i = 1) ∧
+    (∀ hne : (Finset.univ : Finset (Fin r.k)).Nonempty,
+      Finset.univ.inf' hne r.y ≤ r.pooledMean ∧ r.pooledMean ≤ Finset.univ.sup' hne r.y) ∧
+    (0 < r.pooledVariance ∧ ∀ i : Fin r.k, r.pooledVariance ≤ r.v i) := by
+  have hA : r.Accepts := of_decide_eq_true h
+  rcases hA with ⟨hk, _, _, hv, hcg, hw, hpm, hpv⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro g hg
+    rw [hcg]
+    exact meetGradeList_le_mem hg
+  · intro hgap
+    rw [hcg]
+    exact meetGradeList_knowledgeGap_of_mem hgap
+  · intro i
+    rw [hw i]
+    exact ivwWeight_pos hk hv i
+  · calc
+      ∑ i : Fin r.k, r.w i = ∑ i : Fin r.k, ivwWeight r.v i :=
+        Finset.sum_congr rfl fun i _ => hw i
+      _ = 1 := ivw_weights_sum_one hk hv
+  · intro hne
+    rw [hpm]
+    exact ivw_pooled_between_min_max hne hv
+  · rw [hpv]
+    exact ⟨ivw_variance_pos hk hv, fun i => ivw_variance_le_each hv i⟩
 
 end CategoricalEcologyProofs.Certificate

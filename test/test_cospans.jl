@@ -237,6 +237,47 @@ using SparseArrays
             0.4 .* [1.0, 2.0, 1.5, 0.5] .+ 0.6 .* [0.5, 1.0, 2.0, 1.5] atol = 1.0e-10
     end
 
+    @testset "OpenTransferCospan composition, otimes & Lawvere lift" begin
+        t1 = meta_transfer_cospan(
+            :taxon_a, :taxon_b;
+            mu = 0.5, se = 0.1, tau2 = 0.04,
+            shift_lower = -0.2, shift_upper = 0.3, variance_inflation = 1.5
+        )
+        t2 = meta_transfer_cospan(
+            :taxon_b, :taxon_c;
+            mu = 0.6, se = 0.12, tau2 = 0.02,
+            shift_lower = -0.1, shift_upper = 0.25, variance_inflation = 2.0
+        )
+        @test t1 isa OpenTransferCospan
+        @test dom(t1) == EcologyInterface([:taxon_a])
+        @test codom(t1) == EcologyInterface([:taxon_b])
+        @test apex(t1) isa EcologicalGraph
+        @test feet(t1) == (dom(t1), codom(t1))
+        @test legs(t1) == (left = [1], right = [2])
+        @test t1.predictive_mean_lower ≈ 0.3
+        @test t1.predictive_mean_upper ≈ 0.8
+
+        tc = compose(t1, t2)
+        @test tc isa OpenTransferCospan
+        @test dom(tc) == EcologyInterface([:taxon_a])
+        @test codom(tc) == EcologyInterface([:taxon_c])
+        @test tc.shift_lower ≈ -0.3 atol = 1.0e-12
+        @test tc.shift_upper ≈ 0.55 atol = 1.0e-12
+        @test tc.variance_inflation ≈ 3.0 atol = 1.0e-12
+        @test length(tc.node_names) == 3
+
+        tp = t1 ⊗ t2
+        @test length(dom(tp)) == 2
+        @test length(codom(tp)) == 2
+        @test length(tp.node_names) == 4
+        @test_throws CospanInterfaceError compose(t1, tp)
+
+        Lt = as_lawvere_category(tc)
+        @test check_lawvere_axioms(Lt).all_pass
+        @test isfinite(Lt.dist[1, 3])
+        @test isinf(Lt.dist[3, 1])
+    end
+
     @testset "Zero LinearAlgebra.⋅ export clash" begin
         @test !(Symbol("⋅") in names(CategoricalEcology))
         @test [1.0, 2.0] ⋅ [3.0, 4.0] == 11.0

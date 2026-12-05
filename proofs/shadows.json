@@ -80,6 +80,12 @@
       "module": "Wave5bCertificates",
       "shadows": 4,
       "informal_claim": "Accepted bottleneck-ne-bound/1 certificates certify exact Q_T in (0, 1], positive harmonic N_e, and Q_T <= (1 - 1 / (ploidy * N_harm))^T; accepted bipartite-modularity-null/1 certificates certify exact Barber null-model zero row/col/total sums, trivial single-module Q_B = 0, and |Q_B| <= 1."
+    },
+    {
+      "id": "ce.wave7-categorical",
+      "module": "Wave7Categorical",
+      "shadows": 4,
+      "informal_claim": "Evidence grades form a bounded meet-semilattice with absorbing :knowledge_gap; exact rational inverse-variance pooling weights sum to 1, the pooled mean lies within [min y_i, max y_i], and pooled variance contracts below every study variance; exact permutation Shapley attributions conserve total variance (normalized sum equals 1); Ryman-Laikre effective size is bounded by ne_c + ne_w and multi-generation retention is sub-multiplicative; accepted provenance-pooling-bound/1 certificates soundly guarantee both meet monotonicity and IVW pooling bounds."
     }
   ]
 }

@@ -86,7 +86,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.nodfPair_mem_Icc
 #print axioms CategoricalEcologyProofs.nodfPair_eq_one_of_subset
 
--- Proved Wave 5 JSON certificate checkers
+-- Proved Wave 5 & Wave 7 JSON certificate checkers
 #print axioms CategoricalEcologyProofs.Certificate.RawVCG.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawShapleyCore.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawFaithPD.accepts_sound
@@ -95,3 +95,34 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.Certificate.RawBlackwellMonitoring.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawBottleneckNeBound.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound
+#print axioms CategoricalEcologyProofs.Certificate.RawProvenancePooling.accepts_sound
+
+-- Wave 7 categorical theorems (ModelProvenance, EcologicalMetaAnalysis, EcologicalSensitivity, AssistedAdaptationDesign)
+#print axioms CategoricalEcologyProofs.meetGrade_rank
+#print axioms CategoricalEcologyProofs.meet_comm
+#print axioms CategoricalEcologyProofs.meet_assoc
+#print axioms CategoricalEcologyProofs.meet_idem
+#print axioms CategoricalEcologyProofs.meet_le_left
+#print axioms CategoricalEcologyProofs.meet_le_right
+#print axioms CategoricalEcologyProofs.meet_empirical_left
+#print axioms CategoricalEcologyProofs.meet_empirical_right
+#print axioms CategoricalEcologyProofs.knowledge_gap_absorbing
+#print axioms CategoricalEcologyProofs.meetGradeList_le_mem
+#print axioms CategoricalEcologyProofs.meetGradeList_append
+#print axioms CategoricalEcologyProofs.meetGradeList_knowledgeGap_of_mem
+#print axioms CategoricalEcologyProofs.ivwTotalPrec_pos
+#print axioms CategoricalEcologyProofs.ivwWeight_pos
+#print axioms CategoricalEcologyProofs.ivw_weights_sum_one
+#print axioms CategoricalEcologyProofs.ivw_pooled_between_bounds
+#print axioms CategoricalEcologyProofs.ivw_pooled_between_min_max
+#print axioms CategoricalEcologyProofs.ivw_variance_pos
+#print axioms CategoricalEcologyProofs.ivw_variance_le_each
+#print axioms CategoricalEcologyProofs.ivw_barycentre_contracts
+#print axioms CategoricalEcologyProofs.shapley_sum_eq_one_of_normalized
+#print axioms CategoricalEcologyProofs.exactPermShapley_sum_eq_grand
+#print axioms CategoricalEcologyProofs.exactPermShapley_normalized_sum_one
+#print axioms CategoricalEcologyProofs.rymanLaikreNe_pos
+#print axioms CategoricalEcologyProofs.rymanLaikreNe_le_sum
+#print axioms CategoricalEcologyProofs.cumRetentionRat_append
+#print axioms CategoricalEcologyProofs.cumRetentionRat_submultiplicative
+#print axioms CategoricalEcologyProofs.rymanLaikre_cumRetention_submultiplicative

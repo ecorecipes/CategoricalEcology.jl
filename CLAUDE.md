@@ -16,16 +16,18 @@ categorical composition (`compose`, `otimes`, `oapply`, `dom`, `codom`, `apex`, 
 - `src/cospans.jl`: `SchEcologicalGraph`/`EcologicalGraph`, `SchStockFlow`/`StockFlowNet`,
   `AbstractOpenEcologicalSystem`, `EcologyInterface`, `OpenResistorCospan`,
   `OpenReserveCospan`, `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`,
-  `OpenBipartiteCospan`.
+  `OpenBipartiteCospan`, `OpenTransferCospan`.
 - `src/lawvere.jl`: `LawvereCategory`, `triangle_defect`, `check_lawvere_axioms`,
   `tropical_compose`, `tropical_closure`, `change_of_base`, `enriched_magnitude`,
   `as_lawvere_category`.
 - `src/functors.jl`: `PolymatroidFunctor`, `SpatialPresheaf`, `BeliefCoalgebra`,
-  `BottleneckRetentionMonoid`, `DirectionalAdaptiveFunctor`, `EcologicalPipeline`,
+  `BottleneckRetentionMonoid`, `DirectionalAdaptiveFunctor`, `ProvenanceGradeLattice`,
+  `MetaPoolingFunctor`, `MarkovInterventionDiagram`, `TransportabilityMorphism`,
+  `SelectionTradeoffOptic`, `ShapleyAllocationFunctor`, `EcologicalPipeline`,
   `compose_coarsening_bounds`.
-- `src/certificates.jl`: Eight exact `Rational{BigInt}` pre-verified JSON certificate
+- `src/certificates.jl`: Nine exact `Rational{BigInt}` pre-verified JSON certificate
   exporters paired with `proofs/CheckCertificate.lean`.
-- `ext/`: 16 zero-overwrite weak-dependency extensions covering Waves 1–5b and
+- `ext/`: 21 zero-overwrite weak-dependency extensions covering Waves 1–7 and
   `CategoricalDecisionAnalysis`.
 - `proofs/`: Lean 4.30 library `CategoricalEcologyProofs` + executable `check_certificate`
   (sharing `../../.lake-packages`, path-requiring `FiniteKernels.jl/proofs`,

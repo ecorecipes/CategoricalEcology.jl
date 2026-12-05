@@ -19,6 +19,8 @@ function _recover_ne_series(res::EPS.BottleneckAnalysisResult)
     return nes, p
 end
 
+_handles_bottleneck(x) = (x isa EPS.BottleneckAnalysisResult) || (x isa EPS.StructuredPopulationSpec)
+
 function _bottleneck_monoid_impl(
         res::EPS.BottleneckAnalysisResult;
         name::Symbol = :bottleneck_trajectory

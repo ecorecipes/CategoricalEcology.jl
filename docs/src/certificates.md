@@ -30,11 +30,17 @@ on `[propext, Classical.choice, Quot.sound]`):
    (identically zero row, column, and total sums), trivial single-module `Q_B = 0`, exact
    bounds `-1 ≤ Q_B ≤ 1`, mutualistic feasibility cone conic/convex closure, and binary
    NODF pairwise bounds.
+7. `Finite/Wave7Categorical.lean` — Bounded evidence-grade meet-semilattice axioms with
+   absorbing `:knowledge_gap`, exact rational inverse-variance pooling weight normalisation,
+   convex-hull bounds `[min y_i, max y_i]`, variance contraction `V_pool ≤ v_i`, Lawvere
+   barycentre contraction, exact permutation-averaged Shapley efficiency conservation, and
+   multi-generation Ryman–Laikre retention sub-multiplicativity.
 
-Eight exact rational JSON exporters pair directly with `lake exe check_certificate`:
+Nine exact rational JSON exporters pair directly with `lake exe check_certificate`:
 [`export_vcg_certificate`](@ref), [`export_shapley_core_certificate`](@ref),
 [`export_faith_pd_certificate`](@ref), [`export_mtt_monotonicity_certificate`](@ref),
 [`export_pooling_bayesianity_certificate`](@ref),
 [`export_blackwell_monitoring_certificate`](@ref),
-[`export_bottleneck_ne_certificate`](@ref), and
-[`export_bipartite_modularity_certificate`](@ref).
+[`export_bottleneck_ne_certificate`](@ref),
+[`export_bipartite_modularity_certificate`](@ref), and
+[`export_provenance_pooling_certificate`](@ref).

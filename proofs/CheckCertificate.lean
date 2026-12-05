@@ -10,13 +10,14 @@ Decides exact rational Wave 5 certificates exported by `CategoricalEcology.jl/sr
 * `"blackwell-monitoring-certificate/1"`
 * `"bottleneck-ne-bound/1"`
 * `"bipartite-modularity-null/1"`
+* `"provenance-pooling-bound/1"`
 
 Exit codes: 0 = accepted (proved soundness theorem applies), 1 = rejected, 2 = malformed JSON/schema.
 -/
 import CategoricalEcologyProofs.Certificate.Wave5Checkers
 import Lean.Data.Json.Parser
 
-open Lean CategoricalEcologyProofs.Certificate
+open Lean CategoricalEcologyProofs CategoricalEcologyProofs.Certificate
 
 def parseRat (s : String) : Except String ℚ :=
   match s.splitOn "/" with
@@ -58,6 +59,22 @@ def ratMatrix (j : Json) : Except String (List (List ℚ)) := do
 def natListList (j : Json) : Except String (List (List ℕ)) := do
   let arr ← j.getArr?
   arr.toList.mapM natList
+
+def parseEvidenceGrade (s : String) : Except String EvidenceGrade :=
+  match s with
+  | "knowledge_gap" => pure .knowledgeGap
+  | "expert_elicitation" => pure .expertElicitation
+  | "proxy_taxon" => pure .proxyTaxon
+  | "meta_analysis" => pure .metaAnalysis
+  | "empirical" => pure .empirical
+  | _ => throw s!"unknown evidence grade: {s.quote}"
+
+def gradeOfJson (j : Json) : Except String EvidenceGrade := do
+  parseEvidenceGrade (← j.getStr?)
+
+def gradeList (j : Json) : Except String (List EvidenceGrade) := do
+  let arr ← j.getArr?
+  arr.toList.mapM gradeOfJson
 
 def field (j : Json) (k : String) : Except String Json :=
   match j.getObjVal? k with
@@ -192,6 +209,24 @@ def runBipartiteModularityNull (j : Json) : IO UInt32 := do
     IO.println s!"schema: bipartite-modularity-null/1, shape: {r.nRows}x{r.nCols}, accepted: {if ok then "yes" else "no"}"
     return if ok then 0 else 1
 
+def runProvenancePooling (j : Json) : IO UInt32 := do
+  let parsed : Except String RawProvenancePooling := do
+    pure {
+      grades := ← gradeList (← field j "grades")
+      compositeGrade := ← gradeOfJson (← field j "composite_grade")
+      effects := ← ratList (← field j "effects")
+      variances := ← ratList (← field j "variances")
+      weights := ← ratList (← field j "weights")
+      pooledMean := ← ratOfJson (← field j "pooled_mean")
+      pooledVariance := ← ratOfJson (← field j "pooled_variance")
+    }
+  match parsed with
+  | .error e => IO.eprintln s!"malformed provenance-pooling-bound certificate: {e}"; return 2
+  | .ok r =>
+    let ok := checkProvenancePooling r
+    IO.println s!"schema: provenance-pooling-bound/1, studies: {r.k}, accepted: {if ok then "yes" else "no"}"
+    return if ok then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -210,6 +245,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok "blackwell-monitoring-certificate/1" => runBlackwell j
         | .ok "bottleneck-ne-bound/1" => runBottleneckNeBound j
         | .ok "bipartite-modularity-null/1" => runBipartiteModularityNull j
+        | .ok "provenance-pooling-bound/1" => runProvenancePooling j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

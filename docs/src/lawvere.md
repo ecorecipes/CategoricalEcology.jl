@@ -28,3 +28,21 @@ wildfire MTT travel times, dendritic river passabilities, causal DAG paths) via
   [`as_adaptive_functor`](@ref) and [`check_loewner_drift`](@ref) (`EffectivePopulationSize`).
 - [`EcologicalPipeline`](@ref) / [`compose_coarsening_bounds`](@ref): associative
   cross-scale coarsening-bound and provenance composition (`ResilienceCore`).
+- [`ProvenanceGradeLattice`](@ref) / [`meet_evidence_grade`](@ref) /
+  [`provenance_enriched_pipeline`](@ref) / [`check_provenance_monotonicity`](@ref):
+  bounded meet-semilattice composition of parameter evidence grades with absorbing
+  `:knowledge_gap` (`ModelProvenance`).
+- [`MetaPoolingFunctor`](@ref) / [`meta_pooling_morphism`](@ref) /
+  [`check_pooling_convexity`](@ref): fixed- and random-effects inverse-variance pooling as
+  a convex barycentre contraction in the Lawvere metric space (`EcologicalMetaAnalysis`).
+- [`MarkovInterventionDiagram`](@ref) / [`markov_intervention_diagram`](@ref) /
+  [`check_do_naturality`](@ref) / [`TransportabilityMorphism`](@ref) /
+  [`transportability_morphism`](@ref): Pearl graph surgery, Richardson–Robins SWIGs, and
+  Bareinboim–Pearl cross-ecosystem selection diagrams (`EcologicalCausalInference`).
+- [`SelectionTradeoffOptic`](@ref) / [`selection_tradeoff_optic`](@ref) /
+  [`compose_adaptation_bottlenecks`](@ref): multivariate Bulmer/`G × E` selection optics
+  coupled with Ryman–Laikre multi-generation retention monoids (`AssistedAdaptationDesign`).
+- [`ShapleyAllocationFunctor`](@ref) / [`shapley_allocation_functor`](@ref) /
+  [`check_shapley_efficiency`](@ref) / [`check_sensitivity_voi_naturality`](@ref):
+  correlated-input Shapley variance conservation (`∑ Sh_i = 1`) and epistemic VOI rank
+  naturality diagnostics (`EcologicalSensitivity`).

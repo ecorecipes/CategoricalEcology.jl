@@ -12,20 +12,26 @@ across scales:
   [`OpenResistorCospan`](@ref) (`LandscapeConnectivity.jl`), [`OpenReserveCospan`](@ref)
   (`ConservationPlanning.jl`), [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`),
   [`OpenWatershedCospan`](@ref) and [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`),
-  and [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`), all supporting
+  [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`), and
+  [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`), all supporting
   unified `compose` (also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`), `oapply`,
   `dom`, `codom`, `apex`, `legs`, and `feet`.
 - **Lawvere `[0, ∞]`-Enriched Categories** (`src/lawvere.jl`): [`LawvereCategory`](@ref),
   [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref), [`tropical_closure`](@ref),
   Leinster [`change_of_base`](@ref) and [`enriched_magnitude`](@ref), lifted uniformly via
   [`as_lawvere_category`](@ref).
-- **Polymatroids, Presheaves, Coalgebras, Monoids & Pipelines** (`src/functors.jl`):
+- **Polymatroids, Presheaves, Coalgebras, Monoids, Optics & Pipelines** (`src/functors.jl`):
   [`PolymatroidFunctor`](@ref) (`BiodiversityMetrics.jl`), [`SpatialPresheaf`](@ref)
   (`EcologicalDistributionModels.jl`), [`BeliefCoalgebra`](@ref) (`AdaptiveManagement.jl`),
   [`BottleneckRetentionMonoid`](@ref) and [`DirectionalAdaptiveFunctor`](@ref)
-  (`EffectivePopulationSize.jl`), and cross-scale [`EcologicalPipeline`](@ref) with
+  (`EffectivePopulationSize.jl`), [`ProvenanceGradeLattice`](@ref) (`ModelProvenance.jl`),
+  [`MetaPoolingFunctor`](@ref) (`EcologicalMetaAnalysis.jl`),
+  [`MarkovInterventionDiagram`](@ref) and [`TransportabilityMorphism`](@ref)
+  (`EcologicalCausalInference.jl`), [`SelectionTradeoffOptic`](@ref)
+  (`AssistedAdaptationDesign.jl`), [`ShapleyAllocationFunctor`](@ref)
+  (`EcologicalSensitivity.jl`), and cross-scale [`EcologicalPipeline`](@ref) with
   associative `ResilienceCore.CoarseningBound` composition.
-- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): eight
+- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): nine
   machine-checkable JSON certificate schemas verified by `lake exe check_certificate`.
 """
 module CategoricalEcology
@@ -64,6 +70,7 @@ export OpenWatershedCospan, open_watershed_cospan
 export OpenFireCospan, open_fire_cospan, closure_operator
 export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
     mutualistic_feasibility_cone
+export OpenTransferCospan, meta_transfer_cospan
 export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base
@@ -71,7 +78,7 @@ export LawvereCategory, triangle_defect, check_lawvere_axioms,
     tropical_compose, tropical_closure, change_of_base,
     enriched_magnitude, as_lawvere_category
 
-# Polymatroids, presheaves, coalgebras, retention monoids & cross-scale pipelines
+# Polymatroids, presheaves, coalgebras, retention monoids, optics & cross-scale pipelines
 export PolymatroidFunctor, polymatroid_rank, check_submodularity, as_polymatroid
 export SpatialPresheaf, as_spatial_presheaf, check_presheaf_naturality
 export BeliefCoalgebra, as_belief_coalgebra, bellman_lens
@@ -80,15 +87,25 @@ export BottleneckRetentionMonoid, bottleneck_monoid, cumulative_retention,
     harmonic_effective_size, exact_effective_size, check_bottleneck_bound
 export DirectionalAdaptiveFunctor, as_adaptive_functor, directional_adaptive_variance,
     check_loewner_drift
+export ProvenanceGradeLattice, meet_evidence_grade, provenance_enriched_pipeline,
+    check_provenance_monotonicity
+export MetaPoolingFunctor, meta_pooling_morphism, check_pooling_convexity
+export MarkovInterventionDiagram, markov_intervention_diagram, check_do_naturality,
+    TransportabilityMorphism, transportability_morphism
+export SelectionTradeoffOptic, selection_tradeoff_optic, compose_adaptation_bottlenecks
+export ShapleyAllocationFunctor, shapley_allocation_functor, check_shapley_efficiency,
+    check_sensitivity_voi_naturality
 
 # Exact rational Lean 4 certificate schemas & exporters
 export VCG_CERTIFICATE_SCHEMA, SHAPLEY_CORE_CERTIFICATE_SCHEMA,
     FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
     POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
-    BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA
+    BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
+    PROVENANCE_POOLING_CERTIFICATE_SCHEMA
 export export_vcg_certificate, export_shapley_core_certificate,
     export_faith_pd_certificate, export_mtt_monotonicity_certificate,
     export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
-    export_bottleneck_ne_certificate, export_bipartite_modularity_certificate
+    export_bottleneck_ne_certificate, export_bipartite_modularity_certificate,
+    export_provenance_pooling_certificate
 
 end # module CategoricalEcology

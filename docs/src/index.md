@@ -12,11 +12,14 @@ proof-free** (ADR 0009). Loading `CategoricalEcology.jl` alongside any subset of
 packages activates zero-overwrite weak-dependency extensions unifying them under:
 
 1. **Structured & Decorated Cospans** (`OpenResistorCospan`, `OpenReserveCospan`,
-   `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`, `OpenBipartiteCospan`).
+   `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`, `OpenBipartiteCospan`,
+   `OpenTransferCospan`).
 2. **Lawvere ``[0, \infty]``-Enriched Categories** (`LawvereCategory`, `tropical_closure`,
    Leinster `change_of_base`, and `enriched_magnitude`).
-3. **Polymatroids, Presheaves, Coalgebras, Retention Monoids & Pipelines** (`PolymatroidFunctor`,
-   `SpatialPresheaf`, `BeliefCoalgebra`, `BottleneckRetentionMonoid`,
-   `DirectionalAdaptiveFunctor`, `EcologicalPipeline`).
+3. **Polymatroids, Presheaves, Coalgebras, Retention Monoids, Optics & Pipelines**
+   (`PolymatroidFunctor`, `SpatialPresheaf`, `BeliefCoalgebra`, `BottleneckRetentionMonoid`,
+   `DirectionalAdaptiveFunctor`, `ProvenanceGradeLattice`, `MetaPoolingFunctor`,
+   `MarkovInterventionDiagram`, `TransportabilityMorphism`, `SelectionTradeoffOptic`,
+   `ShapleyAllocationFunctor`, `EcologicalPipeline`).
 4. **Exact Rational Lean 4 Certificates** (`proofs/` + `lake exe check_certificate` covering
-   8 schemas and 16 fixtures).
+   9 schemas and 18 fixtures across 21 simultaneous weak-dependency extensions).

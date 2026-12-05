@@ -194,7 +194,9 @@ Unified functor lifting a domain object into a [`LawvereCategory`](@ref):
 - `LandscapeDisturbance.FireLandscape` (asymmetric tropical MTT travel times)
 - `BiodiversityMetrics.PhyloTree` / `DissimilarityMatrix`
 - `EffectivePopulationSize.StructuredPopulationSpec` (directed migration-cost Lawvere category)
-- `OpenResistorCospan` / `OpenFireCospan`
+- `EcologicalMetaAnalysis.MetaAnalysisResult` / [`MetaPoolingFunctor`](@ref) (study effect-size metric with pooled barycentre)
+- `EcologicalCausalInference.CausalDAG` / `ADMG` / [`MarkovInterventionDiagram`](@ref) (directed causal path lengths)
+- [`OpenResistorCospan`](@ref) / [`OpenFireCospan`](@ref) / [`OpenTransferCospan`](@ref)
 """
 function as_lawvere_category(c::OpenResistorCospan; name::Symbol = c.name)
     return LawvereCategory(c.node_names, effective_resistance_matrix(c); name = name)
@@ -202,6 +204,26 @@ end
 
 function as_lawvere_category(c::OpenFireCospan; name::Symbol = c.name)
     return tropical_closure(LawvereCategory(c.node_names, c.travel_times; name = name))
+end
+
+function as_lawvere_category(c::OpenTransferCospan; name::Symbol = c.name)
+    n = length(c.node_names)
+    D = fill(Inf, n, n)
+    for i in 1:n
+        D[i, i] = 0.0
+    end
+    for e in parts(c.graph, :Edge)
+        u = subpart(c.graph, e, :src)
+        v = subpart(c.graph, e, :tgt)
+        w_raw = subpart(c.graph, e, :weight)
+        if w_raw isa Real
+            w = Float64(w_raw)
+            if w < D[u, v]
+                D[u, v] = w
+            end
+        end
+    end
+    return tropical_closure(LawvereCategory(c.node_names, D; name = name))
 end
 
 function as_lawvere_category(x; kwargs...)
@@ -213,6 +235,8 @@ function as_lawvere_category(x; kwargs...)
             (:CategoricalEcologyBNLearningExt, :_handles_lawvere),
             (:CategoricalEcologyElicitationExt, :_handles_lawvere),
             (:CategoricalEcologyEffectiveSizeExt, :_handles_lawvere),
+            (:CategoricalEcologyMetaAnalysisExt, :_handles_lawvere),
+            (:CategoricalEcologyCausalInferenceExt, :_handles_lawvere),
         )
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && getfield(ext, pred)(x)

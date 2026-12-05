@@ -20,13 +20,46 @@ import WildlifeEpidemiology as WE
 import PopulationViability as PVA
 import BipartiteEcologicalNetworks as BEN
 import EffectivePopulationSize as EPS
+import ModelProvenance as MP
+import EcologicalMetaAnalysis as EMA
+import EcologicalCausalInference as ECI
+import AssistedAdaptationDesign as AAD
+import EcologicalSensitivity as ES
 
-@testset "CategoricalEcology.jl: Live 16-Extension Cross-Ecosystem Bridges" begin
-    @testset "0. Simultaneous 16-extension zero export clashes" begin
+@testset "CategoricalEcology.jl: Live 21-Extension Cross-Ecosystem Bridges" begin
+    @testset "0. Simultaneous 21-extension load & zero export clashes" begin
         all_weakdeps = (
             LC, LD, CP, EN, BM, EDM, AM, CDA, EM, EE, BNL, SEG, WE, PVA, BEN,
-            EPS,
+            EPS, MP, EMA, ECI, AAD, ES,
         )
+        expected_exts = (
+            :CategoricalEcologyAdaptiveManagementExt,
+            :CategoricalEcologyAssistedAdaptationExt,
+            :CategoricalEcologyBNLearningExt,
+            :CategoricalEcologyBiodiversityMetricsExt,
+            :CategoricalEcologyBipartiteNetworksExt,
+            :CategoricalEcologyCDAExt,
+            :CategoricalEcologyCausalInferenceExt,
+            :CategoricalEcologyConservationPlanningExt,
+            :CategoricalEcologyEDMExt,
+            :CategoricalEcologyEcosystemEnergeticsExt,
+            :CategoricalEcologyEffectiveSizeExt,
+            :CategoricalEcologyElicitationExt,
+            :CategoricalEcologyLandscapeConnectivityExt,
+            :CategoricalEcologyLandscapeDisturbanceExt,
+            :CategoricalEcologyMetaAnalysisExt,
+            :CategoricalEcologyModelProvenanceExt,
+            :CategoricalEcologyMonitoringExt,
+            :CategoricalEcologyPVAExt,
+            :CategoricalEcologySensitivityExt,
+            :CategoricalEcologySocioEcologicalGamesExt,
+            :CategoricalEcologyWildlifeEpidemiologyExt,
+        )
+        @test length(all_weakdeps) == 21
+        @test length(expected_exts) == 21
+        for ext_name in expected_exts
+            @test Base.get_extension(CE, ext_name) !== nothing
+        end
         ce_exports = Set(names(CE))
         @test !(Symbol("⋅") in ce_exports)
         for pkg in all_weakdeps
@@ -491,5 +524,287 @@ import EffectivePopulationSize as EPS
                 rm(p; force = true)
             end
         end
+    end
+
+    @testset "11. ModelProvenance: ProvenanceGradeLattice, Enriched Pipeline & Monotonicity" begin
+        p_emp = MP.LiteratureParameter(
+            :r_max, "Intrinsic growth rate", 0.4, 0.25, 0.55, "yr^-1",
+            :empirical, ["Smith2022"], "Focal kelp", "Field experiment"
+        )
+        p_meta = MP.LiteratureParameter(
+            :surv, "Juvenile survival", 0.6, 0.45, 0.75, "dimensionless",
+            :meta_analysis, ["Jones2021"], "Temperate reefs", "REML synthesis"
+        )
+        p_proxy = MP.LiteratureParameter(
+            :disp, "Dispersal kernel scale", 1.5, 0.8, 2.5, "km",
+            :proxy_taxon, ["Lee2020"], "Sister species", "Transferred from congener"
+        )
+        p_gap = MP.LiteratureParameter(
+            :gxe_corr, "Wild GxE correlation", 0.5, 0.1, 0.9, "dimensionless",
+            :knowledge_gap, String[], "Focal kelp", "Not yet measured in field"
+        )
+        gap_rec = MP.KnowledgeGap(
+            :gap_gxe, :gxe_corr, "No wild GxE assay", "Attenuates selection response",
+            "Credal interval", "Reciprocal transplant trial", :high
+        )
+
+        led_emp = MP.EvidenceLedger(:demog, "Demography", "Kelp", [p_emp, p_meta], MP.KnowledgeGap[])
+        led_proxy = MP.EvidenceLedger(:dispersal, "Dispersal", "Kelp", [p_proxy], MP.KnowledgeGap[])
+        led_gap = MP.EvidenceLedger(:adaptation, "Adaptation", "Kelp", [p_emp, p_gap], [gap_rec])
+
+        lat_emp = CE.ProvenanceGradeLattice(led_emp)
+        lat_gap = CE.ProvenanceGradeLattice(led_gap)
+        @test lat_emp.composite_grade === :meta_analysis
+        @test lat_gap.composite_grade === :knowledge_gap
+        @test CE.meet_evidence_grade(p_emp, p_proxy) === :proxy_taxon
+        @test CE.meet_evidence_grade(p_emp, p_gap) === :knowledge_gap
+        @test CE.meet_evidence_grade(led_emp) === :meta_analysis
+        @test CE.meet_evidence_grade(led_gap) === :knowledge_gap
+        @test CE.compose(lat_emp, lat_gap).composite_grade === :knowledge_gap
+
+        b1 = RC.coarsening_bound(:field, :demog, 0.04; metric = :tv)
+        pipe = CE.EcologicalPipeline(:kelp_pipe, [:demog], [b1])
+        enr = CE.provenance_enriched_pipeline(pipe, led_gap)
+        @test enr.composite_grade === :knowledge_gap
+        @test enr.has_knowledge_gap
+        @test enr.n_knowledge_gaps == 1
+        @test enr.non_empirical_share ≈ MP.non_empirical_share(led_gap) atol = 1.0e-12
+
+        mono = CE.check_provenance_monotonicity([led_emp, led_proxy, led_gap])
+        @test mono.all_pass
+        @test mono.monotonic_downward
+        @test mono.gap_absorbing
+        @test mono.prefix_grades == [:meta_analysis, :proxy_taxon, :knowledge_gap]
+        @test mono.composite_grade === :knowledge_gap
+
+        # Direct provenance-pooling-bound/1 export from EvidenceLedger
+        txt_pp_led = CE.export_provenance_pooling_certificate(
+            nothing, led_emp,
+            Rational{Int}[1 // 2, 3 // 2], Rational{Int}[1 // 4, 1 // 2]
+        )
+        @test JSON.parse(txt_pp_led)["composite_grade"] == "meta_analysis"
+    end
+
+    @testset "12. EcologicalMetaAnalysis: MetaPoolingFunctor, Transfer Cospan & Cert" begin
+        lean_bin = joinpath(
+            @__DIR__, "..", "..", "proofs", ".lake", "build", "bin",
+            "check_certificate"
+        )
+        has_lean_bin = isfile(lean_bin)
+
+        yi = [0.5, 1.5, 2.5]
+        vi = [0.25, 0.5, 1.0]
+        res_fe = EMA.fit_meta_analysis(yi, vi; method = :FE)
+        res_re = EMA.fit_meta_analysis(yi, vi; method = :REML)
+
+        F_fe = CE.meta_pooling_morphism(res_fe)
+        @test F_fe isa CE.MetaPoolingFunctor{Float64}
+        @test F_fe.pooled_mean ≈ res_fe.mu atol = 1.0e-12
+        @test F_fe.pooled_variance ≈ res_fe.se^2 atol = 1.0e-12
+        @test CE.check_pooling_convexity(res_fe).all_pass
+        @test CE.check_pooling_convexity(res_re).all_pass
+
+        L_ma = CE.as_lawvere_category(res_re)
+        @test CE.check_lawvere_axioms(L_ma).all_pass
+        @test L_ma.symmetric
+
+        # ProxyTransferModel -> OpenTransferCospan + gluing
+        ptm1 = EMA.apply_proxy_transfer(
+            res_re, -0.2, 0.3;
+            variance_inflation = 1.5,
+            source_taxon = "Acropora_millepora",
+            target_taxon = "Acropora_cervicornis"
+        )
+        ptm2 = EMA.apply_proxy_transfer(
+            res_re, -0.1, 0.2;
+            variance_inflation = 1.25,
+            source_taxon = "Acropora_cervicornis",
+            target_taxon = "Acropora_palmata"
+        )
+        tc1 = CE.meta_transfer_cospan(ptm1)
+        tc2 = CE.meta_transfer_cospan(ptm2)
+        @test tc1 isa CE.OpenTransferCospan
+        @test CE.dom(tc1) == CE.EcologyInterface([:Acropora_millepora])
+        @test CE.codom(tc1) == CE.EcologyInterface([:Acropora_cervicornis])
+        @test tc1.predictive_sd ≈ ptm1.predictive_sd atol = 1.0e-12
+
+        tc_glued = CE.compose(tc1, tc2)
+        @test CE.dom(tc_glued) == CE.EcologyInterface([:Acropora_millepora])
+        @test CE.codom(tc_glued) == CE.EcologyInterface([:Acropora_palmata])
+        @test tc_glued.shift_lower ≈ -0.3 atol = 1.0e-12
+        @test tc_glued.shift_upper ≈ 0.5 atol = 1.0e-12
+        @test tc_glued.variance_inflation ≈ 1.875 atol = 1.0e-12
+        @test CE.check_lawvere_axioms(CE.as_lawvere_category(ptm1)).all_pass
+
+        # Direct provenance-pooling-bound/1 certificate from MetaAnalysisResult + Lean check
+        txt_pp = CE.export_provenance_pooling_certificate(
+            nothing, [:empirical, :meta_analysis, :proxy_taxon], res_fe
+        )
+        parsed_pp = JSON.parse(txt_pp)
+        @test parsed_pp["schema"] == CE.PROVENANCE_POOLING_CERTIFICATE_SCHEMA
+        @test parsed_pp["composite_grade"] == "proxy_taxon"
+        @test parsed_pp["pooled_mean"] == "15/14"
+        @test parsed_pp["pooled_variance"] == "1/7"
+        if has_lean_bin
+            p = tempname() * ".json"
+            write(p, txt_pp)
+            try
+                @test success(Cmd([lean_bin, p]))
+            finally
+                rm(p; force = true)
+            end
+        end
+    end
+
+    @testset "13. EcologicalCausalInference: Markov Intervention Functor & Transportability" begin
+        dag = ECI.CausalDAG(
+            [:L, :X, :M, :Y],
+            [:L => :X, :L => :Y, :X => :M, :M => :Y]
+        )
+        admg = ECI.ADMG(
+            [:L, :X, :M, :Y],
+            [:L => :X, :L => :Y, :X => :M, :M => :Y],
+            [(:X, :Y)]
+        )
+        diag_dag = CE.markov_intervention_diagram(dag, :X)
+        diag_admg = CE.markov_intervention_diagram(admg, :X)
+        @test diag_dag isa CE.MarkovInterventionDiagram
+        @test diag_admg isa CE.MarkovInterventionDiagram
+        @test CE.check_do_naturality(diag_dag; second_treatment = :M).all_pass
+        @test CE.check_do_naturality(admg, :X; second_treatment = :M).all_pass
+        @test isempty(diag_admg.mutilated_bidirected)
+        @test diag_admg.raw_swig isa ECI.SWIG
+
+        L_dag = CE.as_lawvere_category(dag)
+        @test CE.check_lawvere_axioms(L_dag).all_pass
+        @test L_dag.dist[2, 4] == 2.0 # :X -> :M -> :Y
+        @test isinf(L_dag.dist[4, 2])
+        @test CE.check_lawvere_axioms(CE.as_lawvere_category(diag_admg.raw_swig)).all_pass
+
+        # Bareinboim-Pearl SelectionDiagram -> TransportabilityMorphism (1-arg & 3-arg)
+        sd_graph = ECI.CausalDAG(
+            [:S, :Z, :X, :Y],
+            [:S => :Z, :Z => :Y, :X => :Y]
+        )
+        sd = ECI.SelectionDiagram(sd_graph, [:S])
+        tm_struct = CE.transportability_morphism(sd; source_name = :reef_a, target_name = :reef_b)
+        @test tm_struct isa CE.TransportabilityMorphism
+        @test CE.dom(tm_struct) === :reef_a
+        @test CE.codom(tm_struct) === :reef_b
+        @test tm_struct.shifted_mechanisms == [:Z]
+
+        tm_rw = CE.transportability_morphism(
+            sd, :X, :Y; source_name = :reef_a, target_name = :reef_b
+        )
+        @test tm_rw.transportable
+        @test tm_rw.mode === :reweighted
+        @test tm_rw.reweight_set == [:Z]
+
+        sd_direct = ECI.SelectionDiagram(ECI.CausalDAG([:X, :Y], [:X => :Y]), Symbol[])
+        tm_dir = CE.transportability_morphism(
+            sd_direct, :X, :Y; source_name = :reef_b, target_name = :reef_c
+        )
+        @test tm_dir.transportable
+        @test tm_dir.mode === :direct
+        tm_chain = CE.compose(tm_rw, tm_dir)
+        @test CE.dom(tm_chain) === :reef_a
+        @test CE.codom(tm_chain) === :reef_c
+        @test tm_chain.transportable
+    end
+
+    @testset "14. AssistedAdaptationDesign: SelectionTradeoffOptic & Ryman-Laikre Monoid" begin
+        G0 = [0.5 -0.12; -0.12 0.4]
+        P0 = [1.0 -0.12; -0.12 1.0]
+        prog = AAD.SelectionProgramme(
+            G0, P0;
+            trait_names = [:heat_tol, :survival],
+            economic_weights = [1.0, 0.0],
+            truncation_fraction = 0.2,
+            n_generations = 5,
+            ne = 30.0,
+            ploidy = 2,
+            bulmer = true,
+            r_G_wild = [0.75, 0.85],
+            target_traits = [1]
+        )
+        opt = CE.selection_tradeoff_optic(prog)
+        @test opt isa CE.SelectionTradeoffOptic
+        @test opt.raw isa AAD.SelectionTrajectory
+        @test opt.cumulative_response[1] > 0.0
+        @test opt.pleiotropic_load >= 0.0
+        @test 0.0 < opt.variance_retention < 1.0
+        @test CE.directional_adaptive_variance(CE.as_adaptive_functor(opt)) > 0.0
+
+        bm_prog = CE.bottleneck_monoid(prog)
+        @test length(bm_prog) == 5
+        @test CE.check_bottleneck_bound(bm_prog).all_pass
+
+        # AGF trajectory + Ryman-Laikre split-population refuge bottleneck composition
+        agf = AAD.AssistedGeneFlowModel(; n_generations = 6, N0 = 200.0, migration_rate = 0.05)
+        agf_traj = AAD.simulate_agf(agf)
+        bm_agf = CE.bottleneck_monoid(agf_traj)
+        @test length(bm_agf) == 6
+        @test CE.check_bottleneck_bound(bm_agf).all_pass
+
+        split1 = AAD.optimal_broodstock_split(100.0, 15.0, x -> x; min_ne_ratio = 0.5)
+        split2 = AAD.optimal_broodstock_split(80.0, 20.0, x -> x; min_ne_ratio = 0.5)
+        bm_rl = CE.compose_adaptation_bottlenecks([split1, split2]; n_generations = 2, ploidy = 2)
+        @test bm_rl isa CE.BottleneckRetentionMonoid
+        @test length(bm_rl) == 4
+        bm_s1 = CE.bottleneck_monoid(split1; n_generations = 2, ploidy = 2)
+        bm_s2 = CE.bottleneck_monoid(split2; n_generations = 2, ploidy = 2)
+        @test CE.cumulative_retention(bm_rl) ≈
+            CE.cumulative_retention(bm_s1) * CE.cumulative_retention(bm_s2) atol = 1.0e-12
+        @test CE.cumulative_retention(bm_rl) <= min(
+            CE.cumulative_retention(bm_s1), CE.cumulative_retention(bm_s2)
+        )
+        @test CE.check_bottleneck_bound(bm_rl).all_pass
+    end
+
+    @testset "15. EcologicalSensitivity: ShapleyAllocationFunctor & VOI Naturality" begin
+        beta = [1.5, 0.8, 0.3]
+        Sigma = [
+            1.0 0.6 0.2;
+            0.6 1.0 0.4;
+            0.2 0.4 1.0
+        ]
+        sh_res = ES.linear_gaussian_shapley(beta, Sigma; names = [:temp, :salinity, :nutrient])
+        F_sh = CE.shapley_allocation_functor(sh_res)
+        @test F_sh isa CE.ShapleyAllocationFunctor{Float64}
+        @test length(F_sh) == 3
+        @test F_sh.parameters == [:temp, :salinity, :nutrient]
+
+        eff = CE.check_shapley_efficiency(sh_res; atol = 1.0e-9)
+        @test eff.all_pass
+        @test eff.efficiency_holds
+        @test eff.nonneg
+        @test eff.bounded
+        @test eff.sum_shapley ≈ 1.0 atol = 1.0e-12
+
+        # Epistemic VOI naturality check (aligned vs priority inversion)
+        nat_aligned = CE.check_sensitivity_voi_naturality(sh_res, [12.0, 5.0, 1.0])
+        @test nat_aligned.all_pass
+        @test nat_aligned.natural
+        @test nat_aligned.n_inversions == 0
+        @test nat_aligned.kendall_tau ≈ 1.0 atol = 1.0e-12
+
+        nat_inverted = CE.check_sensitivity_voi_naturality(sh_res, [0.0, 2.0, 10.0])
+        @test !nat_inverted.all_pass
+        @test !nat_inverted.natural
+        @test nat_inverted.n_inversions == 3
+
+        # SensitivityVOIComparison direct wrapper
+        rows = [
+            ES.SensitivityVOIRow(:nutrient, :epistemic, 0.2, 0.2, 0.2, sh_res.shapley[3], 10.0, 0.1, 0.8, 3, 1, 2),
+            ES.SensitivityVOIRow(:salinity, :epistemic, 0.5, 0.5, 0.5, sh_res.shapley[2], 2.0, 0.1, 0.2, 2, 2, 0),
+            ES.SensitivityVOIRow(:temp, :aleatory, 0.9, 0.9, 0.9, sh_res.shapley[1], 0.0, 0.0, 0.0, 1, 3, -2),
+        ]
+        comp = ES.SensitivityVOIComparison(
+            12.0, 0.1, :gam, :shapley, -1.0, -1.0, -1.0, -1.0, rows,
+            ES.PriorityInversion[], true
+        )
+        nat_comp = CE.check_sensitivity_voi_naturality(comp)
+        @test !nat_comp.all_pass
+        @test nat_comp.n_inversions == 3
     end
 end

@@ -78,6 +78,7 @@ Abstract supertype for all Catlab-backed open ecological structured/decorated co
 - [`OpenWatershedCospan`](@ref) (`LandscapeDisturbance.jl`)
 - [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`)
 - [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`)
+- [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`)
 
 Every subtype supports the unified Catlab interface:
 `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (also via qualified
@@ -1600,4 +1601,251 @@ function mutualistic_feasibility_cone(x; kwargs...)
         :mutualistic_feasibility_cone, :BipartiteEcologicalNetworks
     )
     return ext._mutualistic_feasibility_cone_impl(x; kwargs...)
+end
+
+# ----------------------------------------------------------------------------
+# 7. OpenTransferCospan (Cross-Taxon Proxy Transfer Cospan, EcologicalMetaAnalysis)
+# ----------------------------------------------------------------------------
+
+"""
+    OpenTransferCospan <: AbstractOpenEcologicalSystem
+
+Catlab-backed open cross-taxon proxy transfer cospan over [`EcologicalGraph`](@ref),
+wrapping directional transfer bias bounds `[shift_lower, shift_upper]` and multiplicative
+predictive variance inflation `variance_inflation` from source taxa (`dom`) to target taxa
+(`codom`).
+
+Sequential composition (`compose`) glues intermediate taxa along the boundary interface,
+adds directional shift intervals by Minkowski addition `[sl₁ + sl₂, su₁ + su₂]`, and
+multiplies variance inflation factors `v₁ * v₂`. Monoidal product (`otimes` / `⊗`) forms
+parallel disjoint proxy transfer diagrams. Pairs directly with
+`EcologicalMetaAnalysis.ProxyTransferModel` via [`meta_transfer_cospan`](@ref).
+"""
+struct OpenTransferCospan <: AbstractOpenEcologicalSystem
+    name::Symbol
+    graph::EcologicalGraph{Symbol, Float64}
+    node_names::Vector{Symbol}
+    left_ports::Vector{Symbol}
+    right_ports::Vector{Symbol}
+    mu::Float64
+    se::Float64
+    tau2::Float64
+    shift_lower::Float64
+    shift_upper::Float64
+    variance_inflation::Float64
+    predictive_mean_lower::Float64
+    predictive_mean_upper::Float64
+    predictive_sd::Float64
+    interval_lower::Float64
+    interval_upper::Float64
+    raw::Any
+end
+
+function _build_transfer_graph(
+        node_names::Vector{Symbol},
+        edges::Vector{Tuple{Int, Int, Symbol, Float64}}
+    )
+    g = EcologicalGraph{Symbol, Float64}()
+    for nm in node_names
+        add_part!(g, :Node; nname = nm)
+    end
+    for (u, v, en, w) in edges
+        add_part!(g, :Edge; src = u, tgt = v, ename = en, weight = w)
+    end
+    return g
+end
+
+"""
+    meta_transfer_cospan(source::Symbol, target::Symbol; mu=0.0, se=0.0, tau2=0.0,
+                         shift_lower=0.0, shift_upper=0.0, variance_inflation=1.0,
+                         crit=1.959963984540054, name=Symbol(source, :_to_, target),
+                         raw=nothing) -> OpenTransferCospan
+    meta_transfer_cospan(ptm; kwargs...) -> OpenTransferCospan
+
+Construct an [`OpenTransferCospan`](@ref) representing cross-taxon/cross-system meta-analytic
+proxy transfer from `source` to `target`, or lift an
+`EcologicalMetaAnalysis.ProxyTransferModel` (requires `using EcologicalMetaAnalysis`).
+"""
+function meta_transfer_cospan(
+        source::Symbol,
+        target::Symbol;
+        mu::Real = 0.0,
+        se::Real = 0.0,
+        tau2::Real = 0.0,
+        shift_lower::Real = 0.0,
+        shift_upper::Real = 0.0,
+        variance_inflation::Real = 1.0,
+        crit::Real = 1.959963984540054,
+        name::Symbol = Symbol(source, :_to_, target),
+        raw = nothing
+    )
+    muf = Float64(mu)
+    sef = Float64(se)
+    t2f = Float64(tau2)
+    slf = Float64(shift_lower)
+    suf = Float64(shift_upper)
+    vif = Float64(variance_inflation)
+    cf = Float64(crit)
+    (isfinite(muf) && isfinite(sef) && isfinite(t2f) && isfinite(slf) && isfinite(suf) && isfinite(vif) && isfinite(cf)) ||
+        throw(ArgumentError("transfer cospan parameters must be finite"))
+    sef >= 0.0 || throw(ArgumentError("se must be non-negative, got $sef"))
+    t2f >= 0.0 || throw(ArgumentError("tau2 must be non-negative, got $t2f"))
+    slf <= suf || throw(ArgumentError("shift_lower ($slf) must be <= shift_upper ($suf)"))
+    vif > 0.0 || throw(ArgumentError("variance_inflation must be positive, got $vif"))
+    cf >= 0.0 || throw(ArgumentError("crit must be non-negative, got $cf"))
+
+    pml = muf + slf
+    pmu = muf + suf
+    psd = sqrt(vif * (sef * sef + t2f))
+    il = pml - cf * psd
+    iu = pmu + cf * psd
+    penalty = (suf - slf) + psd
+    nodes = source === target ? Symbol[source] : Symbol[source, target]
+    edges = source === target ?
+        Tuple{Int, Int, Symbol, Float64}[(1, 1, name, penalty)] :
+        Tuple{Int, Int, Symbol, Float64}[(1, 2, name, penalty)]
+    g = _build_transfer_graph(nodes, edges)
+    return OpenTransferCospan(
+        name, g, nodes, Symbol[source], Symbol[target],
+        muf, sef, t2f, slf, suf, vif, pml, pmu, psd, il, iu, raw
+    )
+end
+
+function meta_transfer_cospan(ptm; kwargs...)
+    ext = _require_ext(
+        :CategoricalEcologyMetaAnalysisExt,
+        :meta_transfer_cospan, :EcologicalMetaAnalysis
+    )
+    return ext._meta_transfer_cospan_impl(ptm; kwargs...)
+end
+
+dom(c::OpenTransferCospan) = EcologyInterface(c.left_ports)
+codom(c::OpenTransferCospan) = EcologyInterface(c.right_ports)
+apex(c::OpenTransferCospan) = c.graph
+feet(c::OpenTransferCospan) = (dom(c), codom(c))
+ports(c::OpenTransferCospan) = (left = copy(c.left_ports), right = copy(c.right_ports))
+
+function legs(c::OpenTransferCospan)
+    idx = Dict(nm => i for (i, nm) in enumerate(c.node_names))
+    return (left = [idx[p] for p in c.left_ports], right = [idx[p] for p in c.right_ports])
+end
+
+function compose(a::OpenTransferCospan, b::OpenTransferCospan)
+    length(a.right_ports) == length(b.left_ports) ||
+        throw(
+        CospanInterfaceError(
+            :compose,
+            "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"
+        )
+    )
+    idx_a = Dict(nm => i for (i, nm) in enumerate(a.node_names))
+    idx_b = Dict(nm => i for (i, nm) in enumerate(b.node_names))
+    pairs = Tuple{Int, Int}[
+        (idx_a[a.right_ports[k]], idx_b[b.left_ports[k]])
+            for k in eachindex(a.right_ports)
+    ]
+    new_nodes, map_a, map_b = _quotient_partition(a.node_names, b.node_names, pairs, Set{Symbol}())
+    edges = Tuple{Int, Int, Symbol, Float64}[]
+    for e in parts(a.graph, :Edge)
+        push!(
+            edges,
+            (
+                map_a[subpart(a.graph, e, :src)],
+                map_a[subpart(a.graph, e, :tgt)],
+                subpart(a.graph, e, :ename),
+                subpart(a.graph, e, :weight),
+            )
+        )
+    end
+    for e in parts(b.graph, :Edge)
+        push!(
+            edges,
+            (
+                map_b[subpart(b.graph, e, :src)],
+                map_b[subpart(b.graph, e, :tgt)],
+                subpart(b.graph, e, :ename),
+                subpart(b.graph, e, :weight),
+            )
+        )
+    end
+    g = _build_transfer_graph(new_nodes, edges)
+    left_new = Symbol[new_nodes[map_a[idx_a[p]]] for p in a.left_ports]
+    right_new = Symbol[new_nodes[map_b[idx_b[p]]] for p in b.right_ports]
+
+    sl = a.shift_lower + b.shift_lower
+    su = a.shift_upper + b.shift_upper
+    vi = a.variance_inflation * b.variance_inflation
+    t2 = a.tau2 + b.tau2
+    pml = a.mu + sl
+    pmu = a.mu + su
+    psd = sqrt(vi * (a.se * a.se + t2))
+    crit = 1.959963984540054
+    il = min(a.interval_lower + b.shift_lower, pml - crit * psd)
+    iu = max(a.interval_upper + b.shift_upper, pmu + crit * psd)
+    return OpenTransferCospan(
+        Symbol(a.name, :_, b.name), g, new_nodes, left_new, right_new,
+        a.mu, a.se, t2, sl, su, vi, pml, pmu, psd, il, iu, nothing
+    )
+end
+
+function otimes(a::OpenTransferCospan, b::OpenTransferCospan)
+    taken = Set(a.node_names)
+    b_nodes = Symbol[]
+    b_map = Dict{Symbol, Symbol}()
+    for nm in b.node_names
+        cand = nm
+        k = 2
+        while cand in taken
+            cand = Symbol(nm, :_, k)
+            k += 1
+        end
+        push!(taken, cand)
+        push!(b_nodes, cand)
+        b_map[nm] = cand
+    end
+    new_nodes = vcat(a.node_names, b_nodes)
+    na = length(a.node_names)
+    edges = Tuple{Int, Int, Symbol, Float64}[]
+    for e in parts(a.graph, :Edge)
+        push!(
+            edges,
+            (
+                subpart(a.graph, e, :src),
+                subpart(a.graph, e, :tgt),
+                subpart(a.graph, e, :ename),
+                subpart(a.graph, e, :weight),
+            )
+        )
+    end
+    for e in parts(b.graph, :Edge)
+        push!(
+            edges,
+            (
+                na + subpart(b.graph, e, :src),
+                na + subpart(b.graph, e, :tgt),
+                subpart(b.graph, e, :ename),
+                subpart(b.graph, e, :weight),
+            )
+        )
+    end
+    g = _build_transfer_graph(new_nodes, edges)
+    left_new = vcat(a.left_ports, Symbol[b_map[p] for p in b.left_ports])
+    right_new = vcat(a.right_ports, Symbol[b_map[p] for p in b.right_ports])
+    sl = min(a.shift_lower, b.shift_lower)
+    su = max(a.shift_upper, b.shift_upper)
+    vi = max(a.variance_inflation, b.variance_inflation)
+    mu_avg = 0.5 * (a.mu + b.mu)
+    se_max = max(a.se, b.se)
+    t2_max = max(a.tau2, b.tau2)
+    psd = max(a.predictive_sd, b.predictive_sd)
+    return OpenTransferCospan(
+        Symbol(a.name, :_x_, b.name), g, new_nodes, left_new, right_new,
+        mu_avg, se_max, t2_max, sl, su, vi,
+        min(a.predictive_mean_lower, b.predictive_mean_lower),
+        max(a.predictive_mean_upper, b.predictive_mean_upper),
+        psd,
+        min(a.interval_lower, b.interval_lower),
+        max(a.interval_upper, b.interval_upper),
+        nothing
+    )
 end

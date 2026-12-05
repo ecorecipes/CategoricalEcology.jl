@@ -32,13 +32,21 @@ sharing the sibling `../../.lake-packages` Mathlib v4.30.0 checkout and importin
   properties (`barberModularity_trivial_zero`, `barberModularity_bounds`), mutualistic
   feasibility cone convexity (`feasibleCone_pos_cone`, `feasibleCone_convex`), and binary
   NODF bounds (`nodfPair_eq_zero_of_le`, `nodfPair_mem_Icc`, `nodfPair_eq_one_of_subset`).
+- `CategoricalEcologyProofs/Finite/Wave7Categorical.lean` — Wave 7 bounded evidence-grade
+  meet-semilattice (`meet_comm`, `meet_assoc`, `meet_idem`, `meet_le_left`,
+  `meet_le_right`, `knowledge_gap_absorbing`), exact rational IVW pooling convexity &
+  contraction (`ivw_weights_sum_one`, `ivw_pooled_between_min_max`, `ivw_variance_le_each`,
+  `ivw_barycentre_contracts`), exact permutation Shapley efficiency conservation
+  (`shapley_sum_eq_one_of_normalized`, `exactPermShapley_sum_eq_grand`), and
+  multi-generation Ryman–Laikre retention sub-multiplicativity
+  (`rymanLaikreNe_pos`, `rymanLaikreNe_le_sum`, `rymanLaikre_cumRetention_submultiplicative`).
 - `CategoricalEcologyProofs/Certificate/Wave5Checkers.lean` & `CheckCertificate.lean` —
   Decidable `ℚ` certificate checkers with proved soundness theorems (`accepts_sound`) for
-  all eight JSON schemas exported by `CategoricalEcology.jl` (16 fixtures: 8 valid, 8
+  all nine JSON schemas exported by `CategoricalEcology.jl` (18 fixtures: 9 valid, 9
   tampered).
-- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Thirteen ShadowBench SA-PASS
+- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Fourteen ShadowBench SA-PASS
   ([arXiv:2608.29270v1](https://arxiv.org/html/2608.29270v1)) semantic-alignment shadow
-  modules (43 atomic shadows, 69 verified Forward/Backward/Anchor declarations).
+  modules (47 atomic shadows, 75 verified Forward/Backward/Anchor declarations).
 
 ## Building & Auditing
 

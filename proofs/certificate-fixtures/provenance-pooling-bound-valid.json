@@ -1,0 +1,10 @@
+{
+  "schema": "provenance-pooling-bound/1",
+  "grades": ["empirical", "meta_analysis", "proxy_taxon"],
+  "composite_grade": "proxy_taxon",
+  "effects": ["1/2", "3/2", "5/2"],
+  "variances": ["1/4", "1/2", "1"],
+  "weights": ["4/7", "2/7", "1/7"],
+  "pooled_mean": "15/14",
+  "pooled_variance": "1/7"
+}

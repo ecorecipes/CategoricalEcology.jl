@@ -15,6 +15,8 @@ makedocs(;
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://ecorecipes.github.io/CategoricalEcology.jl",
         edit_link = "main",
+        size_threshold_warn = 250 * 2^10,
+        size_threshold = 500 * 2^10,
     ),
     pages = [
         "Home" => "index.md",
