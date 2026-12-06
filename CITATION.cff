@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: >-
+  If you use CategoricalEcology.jl in research or software, please cite it using
+  the metadata below.
+title: "CategoricalEcology.jl: unified applied-category-theory companion package and Lean 4.30 formal verification suite for ecological modelling"
+type: software
+version: 0.1.4
+license: MIT
+repository-code: "https://github.com/ecorecipes/CategoricalEcology.jl"
+url: "https://ecorecipes.github.io/CategoricalEcology.jl/"
+authors:
+  - family-names: Frost
+    given-names: Simon
+    email: sdwfrost@gmail.com
+abstract: >-
+  A unified applied-category-theory companion package for the ecorecipes Julia
+  1.13 ecological modelling ecosystem, providing structured and decorated
+  cospans, Lawvere [0, Inf]-enriched categories, polymatroids, spatial and
+  conception presheaves, conceptual slippage diagnostics and global-section
+  unanimity checks for essentially contested ecological concepts (Newman &
+  Peres-Neto, 2026), belief coalgebras, retention monoids, optics, 21
+  zero-overwrite weak-dependency extensions, and a Lean 4.30 formal proof and
+  exact rational JSON certificate verification suite.
+keywords:
+  - applied category theory
+  - structured cospans
+  - Lawvere metric spaces
+  - conception presheaves
+  - essentially contested concepts
+  - conceptual slippage
+  - ecological modelling
+  - Lean 4
+  - formal verification
+  - Julia

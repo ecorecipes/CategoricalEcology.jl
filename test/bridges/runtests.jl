@@ -807,4 +807,138 @@ import EcologicalSensitivity as ES
         @test !nat_comp.all_pass
         @test nat_comp.n_inversions == 3
     end
+
+    @testset "16. Wave 8 Contested Concepts: BiodiversityDashboard & CommitmentLedger Bridges" begin
+        lean_bin = joinpath(
+            @__DIR__, "..", "..", "proofs", ".lake", "build", "bin",
+            "check_certificate"
+        )
+        has_lean_bin = isfile(lean_bin)
+
+        # Conservation trolley communities:
+        # - site_rare: 6 species (1 dominant + 5 rare) => high richness (q=0), low Simpson (q=2)
+        # - site_even: 4 perfectly even species => lower richness (q=0), higher Simpson (q=2)
+        comm_trolley = [
+            95.0 1.0 1.0 1.0 1.0 1.0;
+            25.0 25.0 25.0 25.0 0.0 0.0
+        ]
+        dash_trolley = BM.biodiversity_dashboard(
+            comm_trolley;
+            q_orders = [0.0, 1.0, 2.0],
+            site_names = [:site_rare, :site_even],
+            species_names = [:sp1, :sp2, :sp3, :sp4, :sp5, :sp6]
+        )
+        P_dash = CE.conception_presheaf(dash_trolley; include_dark = true)
+        @test P_dash isa CE.ConceptionPresheaf{Float64}
+        @test P_dash.actions == [:site_rare, :site_even]
+        @test :taxonomic_richness in P_dash.conceptions
+        @test :taxonomic_shannon in P_dash.conceptions
+        @test :taxonomic_simpson in P_dash.conceptions
+        @test :dark_inclusive_richness in P_dash.conceptions
+        @test isempty(CE.conception_global_sections(P_dash))
+
+        rep_dash = CE.check_conceptual_slippage(P_dash)
+        @test rep_dash isa CE.ConceptualSlippageReport{Float64}
+        @test !rep_dash.all_pass
+        @test rep_dash.max_slippage > 0.0
+        @test !isempty(rep_dash.slipping_pairs)
+
+        # Live Lean round-trip of dashboard-derived conception-slippage/1 certificate
+        txt_cs = CE.export_conception_slippage_certificate(P_dash)
+        parsed_cs = JSON.parse(txt_cs)
+        @test parsed_cs["schema"] == CE.CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA
+        @test parsed_cs["global_section"] === nothing
+        if has_lean_bin
+            p = tempname() * ".json"
+            write(p, txt_cs)
+            try
+                @test success(Cmd([lean_bin, p]))
+            finally
+                rm(p; force = true)
+            end
+        end
+
+        # Unanimous dashboard where site_rich_even dominates on every Hill order
+        comm_unam = [
+            25.0 25.0 25.0 25.0;
+            90.0 10.0 0.0 0.0
+        ]
+        dash_unam = BM.biodiversity_dashboard(
+            comm_unam;
+            q_orders = [0.0, 1.0, 2.0],
+            site_names = [:site_dominant, :site_poor]
+        )
+        P_unam = CE.conception_presheaf(dash_unam; include_dark = false)
+        @test CE.conception_global_sections(P_unam) == [:site_dominant]
+        rep_unam = CE.check_conceptual_slippage(P_unam)
+        @test rep_unam.all_pass
+        @test rep_unam.max_slippage == 0.0
+
+        # Vector{BM.SpeciesContributionProfile} -> ConceptionPresheaf
+        profs = BM.SpeciesContributionProfile[
+            BM.species_contributions(comm_trolley[1, :]; metric = :richness),
+            BM.species_contributions(comm_trolley[1, :]; metric = :shannon),
+            BM.species_contributions(comm_trolley[1, :]; metric = :simpson),
+        ]
+        P_prof = CE.conception_presheaf(profs)
+        @test P_prof isa CE.ConceptionPresheaf{Float64}
+        @test P_prof.conceptions == [:richness, :shannon, :simpson]
+        @test length(P_prof.actions) == 6
+        rep_prof = CE.check_conceptual_slippage(P_prof)
+        @test rep_prof isa CE.ConceptualSlippageReport{Float64}
+        @test !rep_prof.all_pass
+
+        # ModelProvenance.CommitmentLedger -> commitment_presheaf_audit (contested vs unanimous)
+        c_weight = MP.ConceptualCommitment(
+            :hill_order;
+            concept = :biodiversity,
+            layer = :representational,
+            dimension = :element_weighting,
+            chosen = "Hill order q = 1 (Shannon)",
+            alternatives = ["Hill order q = 0 (richness)", "Hill order q = 2 (Simpson)"],
+            justification = "Balances rare and dominant taxa.",
+            citations = ["NewmanPeresNeto2026"]
+        )
+        c_scope = MP.ConceptualCommitment(
+            :dark_scope;
+            concept = :biodiversity,
+            layer = :substantive,
+            dimension = :membership_scope,
+            chosen = "Observed local species only",
+            alternatives = ["Observed plus Beals dark diversity"],
+            justification = "Statutory survey scope.",
+            citations = ["NewmanPeresNeto2026"]
+        )
+        c_tech = MP.ConceptualCommitment(
+            :estimator;
+            concept = :biodiversity,
+            layer = :technical,
+            dimension = :element_weighting,
+            chosen = "Chao-Jost coverage standardisation",
+            alternatives = ["Raw plug-in Hill numbers"],
+            justification = "Reduces sample-size bias.",
+            citations = ["Chao2014"]
+        )
+        ledger = MP.CommitmentLedger("TrolleyReservePrioritisation", [c_weight, c_scope, c_tech])
+
+        audit_contested = CE.commitment_presheaf_audit(ledger, P_dash)
+        @test !audit_contested.all_pass
+        @test audit_contested.contestation_regime === :essentially_contested
+        @test isempty(audit_contested.global_sections)
+        @test audit_contested.annotated_ledger isa MP.CommitmentLedger
+        @test audit_contested.annotated_ledger[:hill_order].consequential === true
+        @test audit_contested.annotated_ledger[:dark_scope].consequential === true
+        @test audit_contested.annotated_ledger[:estimator].consequential === nothing
+        @test ledger[:hill_order].consequential === nothing # non-mutating!
+        @test audit_contested.n_consequential == 2
+
+        audit_unam = CE.commitment_presheaf_audit(ledger, P_unam)
+        @test audit_unam.all_pass
+        @test audit_unam.contestation_regime === :unanimous
+        @test audit_unam.global_sections == [:site_dominant]
+        @test audit_unam.annotated_ledger[:hill_order].consequential === false
+        @test audit_unam.annotated_ledger[:dark_scope].consequential === false
+        @test audit_unam.annotated_ledger[:estimator].consequential === nothing
+        @test audit_unam.n_consequential == 0
+    end
 end

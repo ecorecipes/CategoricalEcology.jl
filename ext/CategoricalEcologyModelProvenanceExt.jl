@@ -1,8 +1,9 @@
 module CategoricalEcologyModelProvenanceExt
 
 using CategoricalEcology
-using CategoricalEcology: EcologicalPipeline, MetaPoolingFunctor, ProvenanceGradeLattice,
-    check_provenance_monotonicity, meet_evidence_grade, provenance_enriched_pipeline
+using CategoricalEcology: ConceptionPresheaf, EcologicalPipeline, MetaPoolingFunctor,
+    ProvenanceGradeLattice, check_conceptual_slippage, check_provenance_monotonicity,
+    meet_evidence_grade, provenance_enriched_pipeline
 import ModelProvenance as MP
 
 function CategoricalEcology.ProvenanceGradeLattice(
@@ -83,6 +84,53 @@ function CategoricalEcology.export_provenance_pooling_certificate(
     lat = ProvenanceGradeLattice(ledger)
     return CategoricalEcology.export_provenance_pooling_certificate(
         dest, lat, F; denominator_limit = denominator_limit
+    )
+end
+
+function _commitment_presheaf_audit_impl(
+        ledger::MP.CommitmentLedger,
+        P::ConceptionPresheaf;
+        atol::Union{Nothing, Real} = nothing,
+        dimension_flags = nothing
+    )
+    report = check_conceptual_slippage(P; atol = atol)
+    regime = if !isempty(report.global_sections) && report.all_pass
+        :unanimous
+    elseif !isempty(report.global_sections)
+        :tie_slippage
+    else
+        :essentially_contested
+    end
+    audit_proxy = (;
+        unanimous_actions = report.global_sections,
+        contestation_regime = regime,
+    )
+    annotated = MP.annotate_consequential_commitments(
+        ledger, audit_proxy; dimension_flags = dimension_flags
+    )
+    summ = MP.commitment_summary(annotated)
+    return (
+        model_name = ledger.model_name,
+        presheaf_name = P.name,
+        slippage_report = report,
+        annotated_ledger = annotated,
+        ledger_summary = summ,
+        contestation_regime = regime,
+        global_sections = report.global_sections,
+        max_slippage = report.max_slippage,
+        slipping_pairs = report.slipping_pairs,
+        n_consequential = summ.n_consequential,
+        n_normative_commitments = summ.n_normative_judgment,
+        n_technical_commitments = summ.n_data_resolvable,
+        all_pass = report.all_pass,
+    )
+end
+
+function _commitment_presheaf_audit_impl(ledger, P::ConceptionPresheaf; kwargs...)
+    throw(
+        ArgumentError(
+            "commitment_presheaf_audit expects a ModelProvenance.CommitmentLedger, got $(typeof(ledger))"
+        )
     )
 end
 

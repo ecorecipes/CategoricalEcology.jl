@@ -40,13 +40,21 @@ sharing the sibling `../../.lake-packages` Mathlib v4.30.0 checkout and importin
   (`shapley_sum_eq_one_of_normalized`, `exactPermShapley_sum_eq_grand`), and
   multi-generation Ryman–Laikre retention sub-multiplicativity
   (`rymanLaikreNe_pos`, `rymanLaikreNe_le_sum`, `rymanLaikre_cumRetention_submultiplicative`).
+- `CategoricalEcologyProofs/Finite/Wave8ContestedConcepts.lean` — Wave 8 conception
+  presheaves, broken-naturality conceptual slippage (`slippage_nonneg`,
+  `pairSlippage_self`, `pairSlippage_eq_zero_iff_subset`,
+  `monotone_transform_zero_slippage`, `slippage_bounded_by_range`,
+  `slippage_triangle_inequality`, `slippage_triangle_sup_dist`), global-section
+  characterisation and convex stability (`global_section_iff_zero_slippage_all`,
+  `convex_conception_preserves_global_section`), and constructive conservation trolley
+  counterexample (`strict_trolley_no_global_section`).
 - `CategoricalEcologyProofs/Certificate/Wave5Checkers.lean` & `CheckCertificate.lean` —
   Decidable `ℚ` certificate checkers with proved soundness theorems (`accepts_sound`) for
-  all nine JSON schemas exported by `CategoricalEcology.jl` (18 fixtures: 9 valid, 9
+  all ten JSON schemas exported by `CategoricalEcology.jl` (20 fixtures: 10 valid, 10
   tampered).
-- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Fourteen ShadowBench SA-PASS
+- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Fifteen ShadowBench SA-PASS
   ([arXiv:2608.29270v1](https://arxiv.org/html/2608.29270v1)) semantic-alignment shadow
-  modules (47 atomic shadows, 75 verified Forward/Backward/Anchor declarations).
+  modules (51 atomic shadows, 81 verified Forward/Backward/Anchor declarations).
 
 ## Building & Auditing
 

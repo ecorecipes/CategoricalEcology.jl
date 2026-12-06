@@ -86,6 +86,12 @@
       "module": "Wave7Categorical",
       "shadows": 4,
       "informal_claim": "Evidence grades form a bounded meet-semilattice with absorbing :knowledge_gap; exact rational inverse-variance pooling weights sum to 1, the pooled mean lies within [min y_i, max y_i], and pooled variance contracts below every study variance; exact permutation Shapley attributions conserve total variance (normalized sum equals 1); Ryman-Laikre effective size is bounded by ne_c + ne_w and multi-generation retention is sub-multiplicative; accepted provenance-pooling-bound/1 certificates soundly guarantee both meet monotonicity and IVW pooling bounds."
+    },
+    {
+      "id": "ce.wave8-contested-concepts",
+      "module": "Wave8ContestedConcepts",
+      "shadows": 4,
+      "informal_claim": "Pairwise conceptual slippage across a finite conception presheaf is always nonnegative, vanishes on the diagonal, vanishes iff argmax U_{c1} is a subset of argmax U_{c2}, vanishes under monotone representational transforms, is bounded by target payoff range and 2 d_inf, and satisfies a triangle inequality along gap-contractive monotone refinements; global sections coincide with zero-slippage actions and remain optimal under all convex combinations of conceptions; the 2x2 conservation trolley problem has no global section and strictly positive bidirectional slippage; accepted conception-slippage/1 certificates soundly certify exact slippage bounds and global-section presence or absence."
     }
   ]
 }

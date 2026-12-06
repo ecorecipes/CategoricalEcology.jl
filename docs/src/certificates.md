@@ -35,12 +35,22 @@ on `[propext, Classical.choice, Quot.sound]`):
    convex-hull bounds `[min y_i, max y_i]`, variance contraction `V_pool ≤ v_i`, Lawvere
    barycentre contraction, exact permutation-averaged Shapley efficiency conservation, and
    multi-generation Ryman–Laikre retention sub-multiplicativity.
+8. `Finite/Wave8ContestedConcepts.lean` — Conception presheaves, broken-naturality
+   conceptual slippage nonnegativity and subset characterisation
+   (`pairSlippage = 0 ↔ argmax U_{c₁} ⊆ argmax U_{c₂}`), zero slippage under monotone
+   representational transforms, global-section iff zero-slippage equivalence
+   (`global_section_iff_zero_slippage_all`), target-range upper bound and monotone
+   refinement triangle inequality (`slippage_bounded_by_range`,
+   `slippage_triangle_inequality`, `slippage_triangle_sup_dist`), convex stability of global
+   sections (`convex_conception_preserves_global_section`), and a constructive conservation
+   trolley counterexample (`strict_trolley_no_global_section`).
 
-Nine exact rational JSON exporters pair directly with `lake exe check_certificate`:
+Ten exact rational JSON exporters pair directly with `lake exe check_certificate`:
 [`export_vcg_certificate`](@ref), [`export_shapley_core_certificate`](@ref),
 [`export_faith_pd_certificate`](@ref), [`export_mtt_monotonicity_certificate`](@ref),
 [`export_pooling_bayesianity_certificate`](@ref),
 [`export_blackwell_monitoring_certificate`](@ref),
 [`export_bottleneck_ne_certificate`](@ref),
-[`export_bipartite_modularity_certificate`](@ref), and
-[`export_provenance_pooling_certificate`](@ref).
+[`export_bipartite_modularity_certificate`](@ref),
+[`export_provenance_pooling_certificate`](@ref), and
+[`export_conception_slippage_certificate`](@ref).

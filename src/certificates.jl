@@ -24,6 +24,8 @@ const BOTTLENECK_NE_CERTIFICATE_SCHEMA = "bottleneck-ne-bound/1"
 const BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA = "bipartite-modularity-null/1"
 """Schema identifier `"provenance-pooling-bound/1"` for Wave 7 provenance meet-semilattice & IVW pooling bound certificates."""
 const PROVENANCE_POOLING_CERTIFICATE_SCHEMA = "provenance-pooling-bound/1"
+"""Schema identifier `"conception-slippage/1"` for Wave 8 conception-presheaf conceptual slippage & global-section certificates."""
+const CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA = "conception-slippage/1"
 
 function _to_exact_rat(x::Real, what::AbstractString)
     if x isa Integer
@@ -930,4 +932,200 @@ function export_provenance_pooling_certificate(
         ]
         return export_provenance_pooling_certificate(dest, lat.grades, ys, vs)
     end
+end
+
+# 10. Wave 8 conception-presheaf slippage & global-section certificate (`conception-slippage/1`)
+"""
+    export_conception_slippage_certificate(dest, scores, restrictions; claimed_max_slippage = nothing)
+    export_conception_slippage_certificate(dest, P::ConceptionPresheaf;
+                                           claimed_max_slippage = nothing,
+                                           denominator_limit = 10_000)
+    export_conception_slippage_certificate(P::ConceptionPresheaf;
+                                           claimed_max_slippage = nothing,
+                                           denominator_limit = 10_000)
+
+Verify and export an exact rational `"conception-slippage/1"` certificate witnessing the
+optimal-action subpresheaf, exact presence or absence of a conception-unanimous global
+section `a* ∈ ⋂_c argmax_a U_c(a)`, and an exact rational upper/exact bound
+`exact_max_slippage ≤ claimed_max_slippage` across all directed restriction morphisms
+(paired with `CategoricalEcologyProofs.Certificate.RawConceptionSlippage.accepts_sound`).
+
+The raw matrix overload strictly requires exact `Integer` or `Rational` entries in `scores`.
+The `ConceptionPresheaf` overloads preserve exact `Rational{BigInt}` arithmetic directly
+when `P` is exact, or rationalise floating-point scores using `denominator_limit` before
+exact verification. Passing `dest = nothing` (or omitting `dest`) returns the JSON string.
+"""
+function export_conception_slippage_certificate(
+        dest,
+        scores::AbstractMatrix{<:Real},
+        restrictions;
+        claimed_max_slippage = nothing
+    )
+    n_c, n_a = size(scores)
+    (n_c >= 1 && n_a >= 1) ||
+        throw(
+        CertificateValidationError(
+            CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+            "scores matrix must be non-empty, got ($n_c, $n_a)"
+        )
+    )
+    M = Matrix{Rational{BigInt}}(undef, n_c, n_a)
+    for j in 1:n_a, i in 1:n_c
+        M[i, j] = _to_exact_rat(scores[i, j], "scores")
+    end
+
+    r_pairs = Tuple{Int, Int}[]
+    if restrictions === nothing
+        for i in 1:n_c, j in 1:n_c
+            i == j && continue
+            push!(r_pairs, (i, j))
+        end
+    else
+        for item in restrictions
+            s_raw, d_raw = if item isa Pair
+                (first(item), last(item))
+            elseif item isa Tuple && length(item) == 2
+                (item[1], item[2])
+            else
+                throw(
+                    CertificateValidationError(
+                        CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+                        "restriction entry must be a 2-tuple or Pair of integer indices"
+                    )
+                )
+            end
+            (s_raw isa Integer && d_raw isa Integer) ||
+                throw(
+                CertificateValidationError(
+                    CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+                    "restriction indices must be integers"
+                )
+            )
+            s = Int(s_raw)
+            d = Int(d_raw)
+            (1 <= s <= n_c && 1 <= d <= n_c) ||
+                throw(
+                CertificateValidationError(
+                    CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+                    "restriction ($s, $d) out of range 1:$n_c"
+                )
+            )
+            push!(r_pairs, (s, d))
+        end
+    end
+
+    max_vals = Vector{Rational{BigInt}}(undef, n_c)
+    opt1 = Vector{Vector{Int}}(undef, n_c)
+    opt0 = Vector{Vector{Int}}(undef, n_c)
+    for c in 1:n_c
+        best = M[c, 1]
+        for a in 2:n_a
+            M[c, a] > best && (best = M[c, a])
+        end
+        max_vals[c] = best
+        idxs1 = Int[]
+        idxs0 = Int[]
+        for a in 1:n_a
+            if M[c, a] == best
+                push!(idxs1, a)
+                push!(idxs0, a - 1)
+            end
+        end
+        opt1[c] = idxs1
+        opt0[c] = idxs0
+    end
+
+    gs0::Union{Nothing, Int} = nothing
+    for a in 1:n_a
+        all_opt = true
+        for c in 1:n_c
+            if M[c, a] != max_vals[c]
+                all_opt = false
+                break
+            end
+        end
+        if all_opt
+            gs0 = a - 1
+            break
+        end
+    end
+
+    exact_max = zero(Rational{BigInt})
+    for (s, d) in r_pairs
+        md = max_vals[d]
+        pair_slip = zero(Rational{BigInt})
+        for a in opt1[s]
+            gap = md - M[d, a]
+            gap > pair_slip && (pair_slip = gap)
+        end
+        pair_slip > exact_max && (exact_max = pair_slip)
+    end
+
+    claimed = if claimed_max_slippage === nothing
+        exact_max
+    else
+        _to_exact_rat(claimed_max_slippage, "claimed_max_slippage")
+    end
+    claimed >= exact_max ||
+        throw(
+        CertificateValidationError(
+            CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+            "claimed_max_slippage ($claimed) < exact_max_slippage ($exact_max)"
+        )
+    )
+
+    payload = Dict{String, Any}(
+        "schema" => CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+        "scores" => [[_rat_str(M[i, j]) for j in 1:n_a] for i in 1:n_c],
+        "restrictions" => [[s - 1, d - 1] for (s, d) in r_pairs],
+        "optimal_actions" => opt0,
+        "global_section" => gs0,
+        "exact_max_slippage" => _rat_str(exact_max),
+        "claimed_max_slippage" => _rat_str(claimed)
+    )
+    return _write_cert_json(dest, payload)
+end
+
+function export_conception_slippage_certificate(
+        dest,
+        P::ConceptionPresheaf{T};
+        claimed_max_slippage = nothing,
+        denominator_limit::Integer = 10_000
+    ) where {T <: Real}
+    if T <: Union{Integer, Rational}
+        return export_conception_slippage_certificate(
+            dest, P.scores, P.restrictions;
+            claimed_max_slippage = claimed_max_slippage
+        )
+    else
+        denominator_limit >= 1 ||
+            throw(
+            CertificateValidationError(
+                CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+                "denominator_limit must be >= 1, got $denominator_limit"
+            )
+        )
+        tol = 1.0 / Float64(denominator_limit)
+        n_c, n_a = size(P.scores)
+        M = Matrix{Rational{BigInt}}(undef, n_c, n_a)
+        for j in 1:n_a, i in 1:n_c
+            M[i, j] = rationalize(BigInt, Float64(P.scores[i, j]); tol = tol)
+        end
+        return export_conception_slippage_certificate(
+            dest, M, P.restrictions;
+            claimed_max_slippage = claimed_max_slippage
+        )
+    end
+end
+
+function export_conception_slippage_certificate(
+        P::ConceptionPresheaf;
+        claimed_max_slippage = nothing,
+        denominator_limit::Integer = 10_000
+    )
+    return export_conception_slippage_certificate(
+        nothing, P;
+        claimed_max_slippage = claimed_max_slippage,
+        denominator_limit = denominator_limit
+    )
 end

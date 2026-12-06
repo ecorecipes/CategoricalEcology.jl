@@ -31,7 +31,13 @@ across scales:
   (`AssistedAdaptationDesign.jl`), [`ShapleyAllocationFunctor`](@ref)
   (`EcologicalSensitivity.jl`), and cross-scale [`EcologicalPipeline`](@ref) with
   associative `ResilienceCore.CoarseningBound` composition.
-- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): nine
+- **Conception Presheaves & Conceptual Slippage** (`src/conception_presheaf.jl`):
+  [`ConceptionPresheaf`](@ref), [`conception_presheaf`](@ref),
+  [`optimal_subpresheaf`](@ref), [`conception_global_sections`](@ref),
+  [`ConceptualSlippageReport`](@ref), [`check_conceptual_slippage`](@ref), and
+  [`commitment_presheaf_audit`](@ref) operationalising Newman & Peres-Neto (2026,
+  *Ecological Monographs*, `10.1002/ecm.70098`, Fig. 3).
+- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): ten
   machine-checkable JSON certificate schemas verified by `lake exe check_certificate`.
 """
 module CategoricalEcology
@@ -54,6 +60,7 @@ include("errors.jl")
 include("cospans.jl")
 include("lawvere.jl")
 include("functors.jl")
+include("conception_presheaf.jl")
 include("certificates.jl")
 
 # Errors
@@ -96,16 +103,21 @@ export SelectionTradeoffOptic, selection_tradeoff_optic, compose_adaptation_bott
 export ShapleyAllocationFunctor, shapley_allocation_functor, check_shapley_efficiency,
     check_sensitivity_voi_naturality
 
+# Conception presheaves, conceptual slippage & normative commitment audits (Wave 8)
+export ConceptionPresheaf, conception_presheaf, optimal_subpresheaf,
+    conception_global_sections, ConceptualSlippageReport, check_conceptual_slippage,
+    commitment_presheaf_audit
+
 # Exact rational Lean 4 certificate schemas & exporters
 export VCG_CERTIFICATE_SCHEMA, SHAPLEY_CORE_CERTIFICATE_SCHEMA,
     FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
     POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
     BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-    PROVENANCE_POOLING_CERTIFICATE_SCHEMA
+    PROVENANCE_POOLING_CERTIFICATE_SCHEMA, CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA
 export export_vcg_certificate, export_shapley_core_certificate,
     export_faith_pd_certificate, export_mtt_monotonicity_certificate,
     export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
     export_bottleneck_ne_certificate, export_bipartite_modularity_certificate,
-    export_provenance_pooling_certificate
+    export_provenance_pooling_certificate, export_conception_slippage_certificate
 
 end # module CategoricalEcology

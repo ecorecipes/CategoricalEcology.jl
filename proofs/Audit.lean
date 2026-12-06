@@ -86,7 +86,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.nodfPair_mem_Icc
 #print axioms CategoricalEcologyProofs.nodfPair_eq_one_of_subset
 
--- Proved Wave 5 & Wave 7 JSON certificate checkers
+-- Proved Wave 5, Wave 7 & Wave 8 JSON certificate checkers
 #print axioms CategoricalEcologyProofs.Certificate.RawVCG.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawShapleyCore.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawFaithPD.accepts_sound
@@ -96,6 +96,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.Certificate.RawBottleneckNeBound.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawProvenancePooling.accepts_sound
+#print axioms CategoricalEcologyProofs.Certificate.RawConceptionSlippage.accepts_sound
 
 -- Wave 7 categorical theorems (ModelProvenance, EcologicalMetaAnalysis, EcologicalSensitivity, AssistedAdaptationDesign)
 #print axioms CategoricalEcologyProofs.meetGrade_rank
@@ -126,3 +127,23 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.cumRetentionRat_append
 #print axioms CategoricalEcologyProofs.cumRetentionRat_submultiplicative
 #print axioms CategoricalEcologyProofs.rymanLaikre_cumRetention_submultiplicative
+
+-- Wave 8 conception presheaves, conceptual slippage & global sections (Newman & Peres-Neto, 2026)
+#print axioms CategoricalEcologyProofs.argmaxSet_nonempty
+#print axioms CategoricalEcologyProofs.actionSlippage_nonneg
+#print axioms CategoricalEcologyProofs.slippage_nonneg
+#print axioms CategoricalEcologyProofs.pairSlippage_self
+#print axioms CategoricalEcologyProofs.pairSlippage_eq_zero_iff_subset
+#print axioms CategoricalEcologyProofs.isGlobalSection_iff_forall_le
+#print axioms CategoricalEcologyProofs.global_section_iff_zero_slippage_all
+#print axioms CategoricalEcologyProofs.global_section_of_all_pairSlippage_zero
+#print axioms CategoricalEcologyProofs.monotone_transform_zero_slippage
+#print axioms CategoricalEcologyProofs.actionSlippage_le_range
+#print axioms CategoricalEcologyProofs.slippage_bounded_by_range
+#print axioms CategoricalEcologyProofs.slippage_triangle_inequality
+#print axioms CategoricalEcologyProofs.slippage_le_two_sup_dist
+#print axioms CategoricalEcologyProofs.conceptionSupDist_triangle
+#print axioms CategoricalEcologyProofs.slippage_triangle_sup_dist
+#print axioms CategoricalEcologyProofs.nonneg_combination_preserves_global_section
+#print axioms CategoricalEcologyProofs.convex_conception_preserves_global_section
+#print axioms CategoricalEcologyProofs.strict_trolley_no_global_section

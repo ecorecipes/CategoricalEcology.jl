@@ -1,0 +1,18 @@
+{
+  "schema": "conception-slippage/1",
+  "scores": [
+    ["10", "4"],
+    ["2", "8"]
+  ],
+  "restrictions": [
+    [0, 1],
+    [1, 0]
+  ],
+  "optimal_actions": [
+    [0],
+    [1]
+  ],
+  "global_section": null,
+  "exact_max_slippage": "6",
+  "claimed_max_slippage": "6"
+}

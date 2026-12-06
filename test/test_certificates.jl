@@ -295,4 +295,70 @@ using JSON
             nothing, grades, [0.5, 1.5, 2.5], [0.25, 0.5, 1.0]
         )
     end
+
+    @testset "10. conception-slippage/1" begin
+        # Conservation trolley problem: no global section, exact max slippage = 6
+        P_trolley = conception_presheaf(
+            [:taxonomic_richness, :simpson_evenness],
+            [:site_a, :site_b],
+            Rational{Int}[10 // 1 4 // 1; 2 // 1 8 // 1]
+        )
+        txt_trolley = export_conception_slippage_certificate(P_trolley)
+        parsed_t = JSON.parse(txt_trolley)
+        @test parsed_t["schema"] == CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA
+        @test parsed_t["global_section"] === nothing
+        @test parsed_t["exact_max_slippage"] == "6"
+        @test parsed_t["claimed_max_slippage"] == "6"
+        @test parsed_t["optimal_actions"] == [[0], [1]]
+
+        # Tamper global_section, exact_max_slippage, claimed_max_slippage, optimal_actions
+        _check_roundtrip(txt_trolley, d -> (d["global_section"] = 0))
+        _check_roundtrip(txt_trolley, d -> (d["exact_max_slippage"] = "5"))
+        _check_roundtrip(txt_trolley, d -> (d["exact_max_slippage"] = "7"))
+        _check_roundtrip(txt_trolley, d -> (d["claimed_max_slippage"] = "5"))
+        _check_roundtrip(txt_trolley, d -> (d["optimal_actions"] = [[0], [0]]))
+
+        # Valid loose upper bound on claimed_max_slippage (8 >= 6)
+        txt_bound = export_conception_slippage_certificate(
+            nothing, P_trolley; claimed_max_slippage = 8 // 1
+        )
+        @test JSON.parse(txt_bound)["claimed_max_slippage"] == "8"
+        _check_roundtrip(txt_bound, d -> (d["claimed_max_slippage"] = "5"))
+
+        # Unanimous zero-slippage presheaf with global section at action 0
+        P_unam = conception_presheaf(
+            [:richness, :shannon, :simpson],
+            [:site_north, :site_south],
+            Rational{Int}[10 // 1 4 // 1; 9 // 1 3 // 1; 7 // 2 3 // 2];
+            restrictions = [(1, 2), (2, 3)]
+        )
+        txt_unam = export_conception_slippage_certificate(nothing, P_unam)
+        parsed_u = JSON.parse(txt_unam)
+        @test parsed_u["schema"] == CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA
+        @test parsed_u["global_section"] == 0
+        @test parsed_u["exact_max_slippage"] == "0"
+        @test parsed_u["claimed_max_slippage"] == "0"
+        # False-negative global_section = null must be rejected by Lean!
+        _check_roundtrip(txt_unam, d -> (d["global_section"] = nothing))
+        _check_roundtrip(txt_unam, d -> (d["global_section"] = 1))
+
+        # Floating-point ConceptionPresheaf rationalises cleanly and passes Lean
+        P_flt = conception_presheaf(
+            [:c1, :c2], [:a, :b], [1.5 0.5; 0.25 1.25]
+        )
+        txt_flt = export_conception_slippage_certificate(P_flt)
+        @test JSON.parse(txt_flt)["exact_max_slippage"] == "1"
+        _check_roundtrip(txt_flt, d -> (d["claimed_max_slippage"] = "1/2"))
+
+        # Invalid inputs rejected before export
+        @test_throws CertificateValidationError export_conception_slippage_certificate(
+            nothing, P_trolley; claimed_max_slippage = 5 // 1
+        )
+        @test_throws CertificateValidationError export_conception_slippage_certificate(
+            nothing, [1.5 0.5; 0.25 1.25], [(1, 2)]
+        )
+        @test_throws CertificateValidationError export_conception_slippage_certificate(
+            nothing, Rational{Int}[1 // 1 2 // 1], [(1, 9)]
+        )
+    end
 end

@@ -25,7 +25,11 @@ categorical composition (`compose`, `otimes`, `oapply`, `dom`, `codom`, `apex`, 
   `MetaPoolingFunctor`, `MarkovInterventionDiagram`, `TransportabilityMorphism`,
   `SelectionTradeoffOptic`, `ShapleyAllocationFunctor`, `EcologicalPipeline`,
   `compose_coarsening_bounds`.
-- `src/certificates.jl`: Nine exact `Rational{BigInt}` pre-verified JSON certificate
+- `src/conception_presheaf.jl`: `ConceptionPresheaf`, `conception_presheaf`,
+  `optimal_subpresheaf`, `conception_global_sections`, `ConceptualSlippageReport`,
+  `check_conceptual_slippage`, `commitment_presheaf_audit` (Wave 8, Newman & Peres-Neto
+  2026, Fig. 3).
+- `src/certificates.jl`: Ten exact `Rational{BigInt}` pre-verified JSON certificate
   exporters paired with `proofs/CheckCertificate.lean`.
 - `ext/`: 21 zero-overwrite weak-dependency extensions covering Waves 1–7 and
   `CategoricalDecisionAnalysis`.

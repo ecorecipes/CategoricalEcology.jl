@@ -11,6 +11,7 @@ Decides exact rational Wave 5 certificates exported by `CategoricalEcology.jl/sr
 * `"bottleneck-ne-bound/1"`
 * `"bipartite-modularity-null/1"`
 * `"provenance-pooling-bound/1"`
+* `"conception-slippage/1"`
 
 Exit codes: 0 = accepted (proved soundness theorem applies), 1 = rejected, 2 = malformed JSON/schema.
 -/
@@ -75,6 +76,21 @@ def gradeOfJson (j : Json) : Except String EvidenceGrade := do
 def gradeList (j : Json) : Except String (List EvidenceGrade) := do
   let arr ← j.getArr?
   arr.toList.mapM gradeOfJson
+
+def optNatOfJson (j : Json) : Except String (Option ℕ) :=
+  match j with
+  | .null => pure none
+  | _ => some <$> j.getNat?
+
+def natPairOfJson (j : Json) : Except String (ℕ × ℕ) := do
+  let arr ← j.getArr?
+  match arr.toList with
+  | [a, b] => pure (← natOfJson a, ← natOfJson b)
+  | _ => throw "expected a 2-element [src, dst] restriction pair"
+
+def natPairList (j : Json) : Except String (List (ℕ × ℕ)) := do
+  let arr ← j.getArr?
+  arr.toList.mapM natPairOfJson
 
 def field (j : Json) (k : String) : Except String Json :=
   match j.getObjVal? k with
@@ -227,6 +243,23 @@ def runProvenancePooling (j : Json) : IO UInt32 := do
     IO.println s!"schema: provenance-pooling-bound/1, studies: {r.k}, accepted: {if ok then "yes" else "no"}"
     return if ok then 0 else 1
 
+def runConceptionSlippage (j : Json) : IO UInt32 := do
+  let parsed : Except String RawConceptionSlippage := do
+    pure {
+      scores := ← ratMatrix (← field j "scores")
+      restrictions := ← natPairList (← field j "restrictions")
+      optimalActions := ← natListList (← field j "optimal_actions")
+      globalSection := ← optNatOfJson (← field j "global_section")
+      exactMaxSlippage := ← ratOfJson (← field j "exact_max_slippage")
+      claimedMaxSlippage := ← ratOfJson (← field j "claimed_max_slippage")
+    }
+  match parsed with
+  | .error e => IO.eprintln s!"malformed conception-slippage certificate: {e}"; return 2
+  | .ok r =>
+    let ok := checkConceptionSlippage r
+    IO.println s!"schema: conception-slippage/1, conceptions: {r.nConceptions}, actions: {r.nActions}, accepted: {if ok then "yes" else "no"}"
+    return if ok then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -246,6 +279,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok "bottleneck-ne-bound/1" => runBottleneckNeBound j
         | .ok "bipartite-modularity-null/1" => runBipartiteModularityNull j
         | .ok "provenance-pooling-bound/1" => runProvenancePooling j
+        | .ok "conception-slippage/1" => runConceptionSlippage j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

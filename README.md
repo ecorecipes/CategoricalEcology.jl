@@ -38,17 +38,20 @@ causal, assisted-adaptation, sensitivity, provenance, monitoring, and governance
   `MarkovInterventionDiagram` / `TransportabilityMorphism` (`check_do_naturality`),
   `SelectionTradeoffOptic` (`compose_adaptation_bottlenecks`),
   `ShapleyAllocationFunctor` (`check_shapley_efficiency` &
-  `check_sensitivity_voi_naturality`), and `EcologicalPipeline` with associative
-  `ResilienceCore.CoarseningBound` composition.
+  `check_sensitivity_voi_naturality`), `ConceptionPresheaf` (`conception_presheaf`,
+  `optimal_subpresheaf`, `conception_global_sections`, `check_conceptual_slippage`, and
+  `commitment_presheaf_audit` operationalising Newman & Peres-Neto 2026, Fig. 3), and
+  `EcologicalPipeline` with associative `ResilienceCore.CoarseningBound` composition.
 - **Machine-Checked Lean 4 Proofs & JSON Certificates (`proofs/`)**: Lean 4.30 formal proofs
   of Faith's PD polymatroid submodularity, tropical wildfire MTT monotonicity, external
   Bayesianity of logarithmic opinion pooling (Genest 1984), Blackwell monitoring
   garbling dominance, temporal bottleneck `N_e` AM-GM bounds and directional adaptive
   variance, Barber bipartite modularity null-model balance / feasibility cone convexity /
-  NODF bounds, and Wave 7 evidence-grade meet-semilattice / IVW pooling convexity /
-  exact permutation Shapley efficiency / Ryman–Laikre retention sub-multiplicativity, plus
-  `lake exe check_certificate` verifying nine exact rational JSON certificate schemas
-  exported directly from Julia.
+  NODF bounds, Wave 7 evidence-grade meet-semilattice / IVW pooling convexity / exact
+  permutation Shapley efficiency / Ryman–Laikre retention sub-multiplicativity, and Wave 8
+  conception presheaves / broken-naturality conceptual slippage / global-section convex
+  stability / conservation trolley counterexample, plus `lake exe check_certificate`
+  verifying ten exact rational JSON certificate schemas exported directly from Julia.
 
 ## Quick Start
 

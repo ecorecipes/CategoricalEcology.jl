@@ -5,6 +5,7 @@ import CategoricalEcologyProofs.Finite.BlackwellMonitoring
 import CategoricalEcologyProofs.Finite.EffectivePopulationSize
 import CategoricalEcologyProofs.Finite.BipartiteNetworks
 import CategoricalEcologyProofs.Finite.Wave7Categorical
+import CategoricalEcologyProofs.Finite.Wave8ContestedConcepts
 import DecisionAnalysisProofs.Certificate.Check
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Factorial.Basic
@@ -681,5 +682,143 @@ theorem RawProvenancePooling.accepts_sound (r : RawProvenancePooling)
     exact ivw_pooled_between_min_max hne hv
   · rw [hpv]
     exact ⟨ivw_variance_pos hk hv, fun i => ivw_variance_le_each hv i⟩
+
+/-! ### 10. Wave 8 conception-presheaf slippage & global sections (`"conception-slippage/1"`) -/
+
+structure RawConceptionSlippage where
+  scores : List (List ℚ)
+  restrictions : List (ℕ × ℕ)
+  optimalActions : List (List ℕ)
+  globalSection : Option ℕ
+  exactMaxSlippage : ℚ
+  claimedMaxSlippage : ℚ
+
+def RawConceptionSlippage.nConceptions (r : RawConceptionSlippage) : ℕ := r.scores.length
+
+def RawConceptionSlippage.nActions (r : RawConceptionSlippage) : ℕ :=
+  match r.scores with
+  | [] => 0
+  | row :: _ => row.length
+
+def RawConceptionSlippage.U (r : RawConceptionSlippage) :
+    Fin r.nConceptions → Fin r.nActions → ℚ :=
+  table r.scores r.nConceptions r.nActions
+
+def RawConceptionSlippage.Accepts (r : RawConceptionSlippage) : Prop :=
+  0 < r.nConceptions ∧
+  0 < r.nActions ∧
+  rect r.scores r.nConceptions r.nActions = true ∧
+  r.optimalActions.length = r.nConceptions ∧
+  (∀ e ∈ r.restrictions, e.1 < r.nConceptions ∧ e.2 < r.nConceptions) ∧
+  (∀ row ∈ r.optimalActions, ∀ a ∈ row, a < r.nActions) ∧
+  (∀ c : Fin r.nConceptions, ∀ a : Fin r.nActions,
+    a.val ∈ r.optimalActions.getD c.val [] ↔
+      ∀ a' : Fin r.nActions, r.U c a' ≤ r.U c a) ∧
+  (match r.globalSection with
+    | some idx =>
+      ∃ hlt : idx < r.nActions,
+        ∀ c : Fin r.nConceptions, ∀ a' : Fin r.nActions, r.U c a' ≤ r.U c ⟨idx, hlt⟩
+    | none =>
+      ∀ a : Fin r.nActions,
+        ¬ (∀ c : Fin r.nConceptions, ∀ a' : Fin r.nActions, r.U c a' ≤ r.U c a)) ∧
+  (∀ e ∈ r.restrictions, ∀ hs : e.1 < r.nConceptions, ∀ hd : e.2 < r.nConceptions,
+    ∀ a₁ : Fin r.nActions, (∀ b : Fin r.nActions, r.U ⟨e.1, hs⟩ b ≤ r.U ⟨e.1, hs⟩ a₁) →
+      ∀ a₂ : Fin r.nActions, r.U ⟨e.2, hd⟩ a₂ - r.U ⟨e.2, hd⟩ a₁ ≤ r.exactMaxSlippage) ∧
+  (if r.restrictions = [] then r.exactMaxSlippage = 0
+   else ∃ e ∈ r.restrictions, ∃ hs : e.1 < r.nConceptions, ∃ hd : e.2 < r.nConceptions,
+     ∃ a₁ : Fin r.nActions, (∀ b : Fin r.nActions, r.U ⟨e.1, hs⟩ b ≤ r.U ⟨e.1, hs⟩ a₁) ∧
+       ∃ a₂ : Fin r.nActions, r.U ⟨e.2, hd⟩ a₂ - r.U ⟨e.2, hd⟩ a₁ = r.exactMaxSlippage) ∧
+  r.exactMaxSlippage ≤ r.claimedMaxSlippage
+
+instance (r : RawConceptionSlippage) : Decidable r.Accepts := by
+  unfold RawConceptionSlippage.Accepts
+  cases r.globalSection <;> infer_instance
+
+def checkConceptionSlippage (r : RawConceptionSlippage) : Bool := decide r.Accepts
+
+/-- Soundness of `"conception-slippage/1"`: if accepted, `exactMaxSlippage` is nonnegative
+and bounded above by `claimedMaxSlippage`; every restriction pair `(s, d)` satisfies
+`0 ≤ pairSlippage s d ≤ exactMaxSlippage` and `pairSlippage s d ≤ conceptionRange d`;
+zero exact slippage implies optimal-subpresheaf inclusion `argmaxSet s ⊆ argmaxSet d` along
+every restriction; `globalSection = some idx` certifies a genuine global section with zero
+slippage into every conception and optimality under every convex combination of conceptions;
+and `globalSection = none` certifies that no global section exists. -/
+theorem RawConceptionSlippage.accepts_sound (r : RawConceptionSlippage)
+    (h : checkConceptionSlippage r = true) :
+    0 < r.nConceptions ∧
+    ∃ ha : 0 < r.nActions,
+      0 ≤ r.exactMaxSlippage ∧
+      r.exactMaxSlippage ≤ r.claimedMaxSlippage ∧
+      (∀ e : ℕ × ℕ, e ∈ r.restrictions →
+        ∃ (hs : e.1 < r.nConceptions) (hd : e.2 < r.nConceptions),
+          0 ≤ pairSlippage r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩ ∧
+          pairSlippage r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩ ≤ r.exactMaxSlippage ∧
+          pairSlippage r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩ ≤ conceptionRange r.U ha ⟨e.2, hd⟩) ∧
+      (r.exactMaxSlippage = 0 →
+        ∀ e : ℕ × ℕ, e ∈ r.restrictions →
+          ∀ (hs : e.1 < r.nConceptions) (hd : e.2 < r.nConceptions),
+            argmaxSet r.U ha ⟨e.1, hs⟩ ⊆ argmaxSet r.U ha ⟨e.2, hd⟩) ∧
+      (∀ idx : ℕ, r.globalSection = some idx →
+        ∃ hlt : idx < r.nActions,
+          IsGlobalSection r.U ha ⟨idx, hlt⟩ ∧
+          (∀ c : Fin r.nConceptions, actionSlippage r.U ha c ⟨idx, hlt⟩ = 0) ∧
+          (∀ w : Fin r.nConceptions → ℚ, (∀ c, 0 ≤ w c) → (∑ c, w c = 1) →
+            ∀ a : Fin r.nActions,
+              convexConceptionScore r.U w a ≤ convexConceptionScore r.U w ⟨idx, hlt⟩)) ∧
+      (r.globalSection = none → ∀ a : Fin r.nActions, ¬ IsGlobalSection r.U ha a) := by
+  have hA : r.Accepts := of_decide_eq_true h
+  rcases hA with ⟨hc, ha, _, _, hr_bnd, _, _, hgs, hub, hatt, hclaim⟩
+  have hpair_le : ∀ (e : ℕ × ℕ), e ∈ r.restrictions →
+      ∀ (hs : e.1 < r.nConceptions) (hd : e.2 < r.nConceptions),
+        pairSlippage r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩ ≤ r.exactMaxSlippage := by
+    intro e he hs hd
+    unfold pairSlippage
+    refine Finset.sup'_le _ _ fun a₁ ha₁ => ?_
+    have hmax1 : ∀ b : Fin r.nActions, r.U ⟨e.1, hs⟩ b ≤ r.U ⟨e.1, hs⟩ a₁ := by
+      intro b
+      have hEq : r.U ⟨e.1, hs⟩ a₁ = conceptionMax r.U ha ⟨e.1, hs⟩ :=
+        (Finset.mem_filter.mp ha₁).2
+      have hsup : r.U ⟨e.1, hs⟩ b ≤ conceptionMax r.U ha ⟨e.1, hs⟩ :=
+        Finset.le_sup' (r.U ⟨e.1, hs⟩) (Finset.mem_univ b)
+      linarith
+    unfold actionSlippage conceptionMax
+    have hsup2 :
+        Finset.univ.sup' (actionsNonempty ha) (r.U ⟨e.2, hd⟩) ≤
+          r.exactMaxSlippage + r.U ⟨e.2, hd⟩ a₁ := by
+      refine Finset.sup'_le _ _ fun a₂ _ => ?_
+      have hdiff := hub e he hs hd a₁ hmax1 a₂
+      linarith
+    linarith
+  have hnn : 0 ≤ r.exactMaxSlippage := by
+    by_cases hnil : r.restrictions = []
+    · simp only [hnil, ↓reduceIte] at hatt
+      linarith
+    · simp only [hnil, ↓reduceIte] at hatt
+      rcases hatt with ⟨e, he, hs, hd, _, _, _, _⟩
+      exact le_trans (slippage_nonneg r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩) (hpair_le e he hs hd)
+  refine ⟨hc, ha, hnn, hclaim, ?_, ?_, ?_, ?_⟩
+  · intro e he
+    rcases hr_bnd e he with ⟨hs, hd⟩
+    exact ⟨hs, hd,
+      slippage_nonneg r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩,
+      hpair_le e he hs hd,
+      slippage_bounded_by_range r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩⟩
+  · intro hzero e he hs hd
+    have hle := hpair_le e he hs hd
+    rw [hzero] at hle
+    have hge := slippage_nonneg r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩
+    exact (pairSlippage_eq_zero_iff_subset r.U ha ⟨e.1, hs⟩ ⟨e.2, hd⟩).mp (le_antisymm hle hge)
+  · intro idx hsome
+    rw [hsome] at hgs
+    rcases hgs with ⟨hlt, hmax⟩
+    have hsec : IsGlobalSection r.U ha ⟨idx, hlt⟩ :=
+      (isGlobalSection_iff_forall_le r.U ha ⟨idx, hlt⟩).mpr hmax
+    refine ⟨hlt, hsec,
+      (global_section_iff_zero_slippage_all r.U ha ⟨idx, hlt⟩).mp hsec, ?_⟩
+    intro w hw_nn hw_sum
+    exact (convex_conception_preserves_global_section hsec hw_nn hw_sum).1
+  · intro hnone a hsec
+    rw [hnone] at hgs
+    exact hgs a ((isGlobalSection_iff_forall_le r.U ha a).mp hsec)
 
 end CategoricalEcologyProofs.Certificate

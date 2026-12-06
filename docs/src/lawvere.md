@@ -46,3 +46,11 @@ wildfire MTT travel times, dendritic river passabilities, causal DAG paths) via
   [`check_shapley_efficiency`](@ref) / [`check_sensitivity_voi_naturality`](@ref):
   correlated-input Shapley variance conservation (`∑ Sh_i = 1`) and epistemic VOI rank
   naturality diagnostics (`EcologicalSensitivity`).
+- [`ConceptionPresheaf`](@ref) / [`conception_presheaf`](@ref) /
+  [`optimal_subpresheaf`](@ref) / [`conception_global_sections`](@ref) /
+  [`ConceptualSlippageReport`](@ref) / [`check_conceptual_slippage`](@ref) /
+  [`commitment_presheaf_audit`](@ref): finite conception presheaves over rival ecological
+  operationalisations (Newman & Peres-Neto, 2026, *Ecological Monographs*, Fig. 3),
+  diagnosing broken-naturality conceptual slippage, conception-unanimous global sections,
+  pluralistic biodiversity dashboards (`BiodiversityMetrics`), and normative commitment
+  ledgers (`ModelProvenance`).
