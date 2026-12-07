@@ -44,13 +44,23 @@ on `[propext, Classical.choice, Quot.sound]`):
    `slippage_triangle_inequality`, `slippage_triangle_sup_dist`), convex stability of global
    sections (`convex_conception_preserves_global_section`), and a constructive conservation
    trolley counterexample (`strict_trolley_no_global_section`).
+9. `Finite/Wave9BooleanPetri.lean` — Complementary-place Petri net P-invariant conservation
+   (`petri_complementary_pinvariant`), multilinear minterm partition of unity
+   (`minterm_partition_of_unity`), exact commuting functor square
+   `MassAction ∘ F_Petri^minterm = BooleCube` (`mass_action_minterm_eq_boolecube`,
+   `petri_mass_action_eq_boolecube`), Boolean vertex fixed-point equivalence
+   (`boolecube_vertex_fixed_point_iff`), continuous trap-space face invariance
+   (`trap_space_face_invariant`), constructive 1-node `NOT` cycle-vs-interior-equilibrium
+   counterexample (`not_cycle_smooth_fixed_point`), and unate positive/negative sign-functor
+   monotonicity (`unate_positive_partial_nonneg`, `unate_negative_partial_nonpos`).
 
-Ten exact rational JSON exporters pair directly with `lake exe check_certificate`:
+Eleven exact rational JSON exporters pair directly with `lake exe check_certificate`:
 [`export_vcg_certificate`](@ref), [`export_shapley_core_certificate`](@ref),
 [`export_faith_pd_certificate`](@ref), [`export_mtt_monotonicity_certificate`](@ref),
 [`export_pooling_bayesianity_certificate`](@ref),
 [`export_blackwell_monitoring_certificate`](@ref),
 [`export_bottleneck_ne_certificate`](@ref),
 [`export_bipartite_modularity_certificate`](@ref),
-[`export_provenance_pooling_certificate`](@ref), and
-[`export_conception_slippage_certificate`](@ref).
+[`export_provenance_pooling_certificate`](@ref),
+[`export_conception_slippage_certificate`](@ref), and
+[`export_boolean_petri_certificate`](@ref).

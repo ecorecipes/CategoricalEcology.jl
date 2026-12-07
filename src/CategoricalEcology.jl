@@ -6,16 +6,17 @@ ecological modeling suite, keeping all domain core packages strictly Catlab-free
 GATlab-free, ACSets-free, and proof-free while offering one cohesive categorical interface
 across scales:
 
-- **Structured & Decorated Cospans** (`src/cospans.jl`): Catlab ACSet schemas
-  [`EcologicalGraph`](@ref) and [`StockFlowNet`](@ref), common supertype
-  [`AbstractOpenEcologicalSystem`](@ref), and concrete open systems
+- **Structured & Decorated Cospans** (`src/cospans.jl`, `src/petri.jl`): Catlab ACSet schemas
+  [`EcologicalGraph`](@ref), [`StockFlowNet`](@ref), and [`PetriNet`](@ref), common
+  supertype [`AbstractOpenEcologicalSystem`](@ref), and concrete open systems
   [`OpenResistorCospan`](@ref) (`LandscapeConnectivity.jl`), [`OpenReserveCospan`](@ref)
   (`ConservationPlanning.jl`), [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`),
   [`OpenWatershedCospan`](@ref) and [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`),
-  [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`), and
-  [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`), all supporting
-  unified `compose` (also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`), `oapply`,
-  `dom`, `codom`, `apex`, `legs`, and `feet`.
+  [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`),
+  [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`), and
+  [`OpenPetriCospan`](@ref) (`LogicalEcologicalNetworks.jl` & native Baez–Pollard
+  mass-action Petri nets), all supporting unified `compose` (also via qualified
+  `Catlab.Theories.⋅`), `otimes` (`⊗`), `oapply`, `dom`, `codom`, `apex`, `legs`, and `feet`.
 - **Lawvere `[0, ∞]`-Enriched Categories** (`src/lawvere.jl`): [`LawvereCategory`](@ref),
   [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref), [`tropical_closure`](@ref),
   Leinster [`change_of_base`](@ref) and [`enriched_magnitude`](@ref), lifted uniformly via
@@ -37,7 +38,7 @@ across scales:
   [`ConceptualSlippageReport`](@ref), [`check_conceptual_slippage`](@ref), and
   [`commitment_presheaf_audit`](@ref) operationalising Newman & Peres-Neto (2026,
   *Ecological Monographs*, `10.1002/ecm.70098`, Fig. 3).
-- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): ten
+- **Exact Rational Lean 4 Certificates** (`src/certificates.jl` + `proofs/`): eleven
   machine-checkable JSON certificate schemas verified by `lake exe check_certificate`.
 """
 module CategoricalEcology
@@ -58,6 +59,7 @@ import Catlab.WiringDiagrams: oapply, ports
 
 include("errors.jl")
 include("cospans.jl")
+include("petri.jl")
 include("lawvere.jl")
 include("functors.jl")
 include("conception_presheaf.jl")
@@ -68,7 +70,8 @@ export CategoricalEcologyError, MissingEcologyExtensionError,
     CospanInterfaceError, CertificateValidationError
 
 # Catlab ACSet schemas & unified open-system interface
-export SchEcologicalGraph, EcologicalGraph, SchStockFlow, StockFlowNet
+export SchEcologicalGraph, EcologicalGraph, SchStockFlow, StockFlowNet,
+    SchPetriNet, PetriNet
 export AbstractOpenEcologicalSystem, EcologyInterface
 export OpenResistorCospan, open_resistor_cospan, kron_reduce, effective_resistance_matrix
 export OpenReserveCospan, open_reserve_cospan, pareto_minkowski_sum, pareto_frontier_value
@@ -78,6 +81,9 @@ export OpenFireCospan, open_fire_cospan, closure_operator
 export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
     mutualistic_feasibility_cone
 export OpenTransferCospan, meta_transfer_cospan
+export OpenPetriCospan, open_petri_cospan, stoichiometry_matrix, check_pinvariant,
+    mass_action_ode, to_petri_net, check_boolecube_petri_commutation,
+    check_sign_functor_naturality, to_stockflow_net
 export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base
@@ -113,11 +119,13 @@ export VCG_CERTIFICATE_SCHEMA, SHAPLEY_CORE_CERTIFICATE_SCHEMA,
     FAITH_PD_CERTIFICATE_SCHEMA, MTT_MONOTONICITY_CERTIFICATE_SCHEMA,
     POOLING_BAYESIANITY_CERTIFICATE_SCHEMA, BLACKWELL_MONITORING_CERTIFICATE_SCHEMA,
     BOTTLENECK_NE_CERTIFICATE_SCHEMA, BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA,
-    PROVENANCE_POOLING_CERTIFICATE_SCHEMA, CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA
+    PROVENANCE_POOLING_CERTIFICATE_SCHEMA, CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA,
+    BOOLEAN_PETRI_CERTIFICATE_SCHEMA
 export export_vcg_certificate, export_shapley_core_certificate,
     export_faith_pd_certificate, export_mtt_monotonicity_certificate,
     export_pooling_bayesianity_certificate, export_blackwell_monitoring_certificate,
     export_bottleneck_ne_certificate, export_bipartite_modularity_certificate,
-    export_provenance_pooling_certificate, export_conception_slippage_certificate
+    export_provenance_pooling_certificate, export_conception_slippage_certificate,
+    export_boolean_petri_certificate
 
 end # module CategoricalEcology

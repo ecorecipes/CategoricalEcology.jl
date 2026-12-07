@@ -1,0 +1,1 @@
+{"schema":"boolean-petri-correspondence/1","n_vars":2,"truth_tables":[[false,false,false,true],[false,true,true,true]],"tau":["1","2"],"test_state":["1/3","3/4"],"petri_rhs":["0","1/24"],"boolecube_rhs":["-1/12","1/24"],"fixed_points":[0,2,3]}

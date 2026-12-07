@@ -92,6 +92,12 @@
       "module": "Wave8ContestedConcepts",
       "shadows": 4,
       "informal_claim": "Pairwise conceptual slippage across a finite conception presheaf is always nonnegative, vanishes on the diagonal, vanishes iff argmax U_{c1} is a subset of argmax U_{c2}, vanishes under monotone representational transforms, is bounded by target payoff range and 2 d_inf, and satisfies a triangle inequality along gap-contractive monotone refinements; global sections coincide with zero-slippage actions and remain optimal under all convex combinations of conceptions; the 2x2 conservation trolley problem has no global section and strictly positive bidirectional slippage; accepted conception-slippage/1 certificates soundly certify exact slippage bounds and global-section presence or absence."
+    },
+    {
+      "id": "ce.wave9-boolean-petri",
+      "module": "Wave9BooleanPetri",
+      "shadows": 4,
+      "informal_claim": "Every complementary-place minterm Petri net transition preserves the place invariant m_off + m_on; multilinear minterm monomials form a partition of unity; Baez-Pollard mass-action dynamics of the minterm Petri net equals the canonical Wittmann BooleCube ODE identically on the invariant simplex; Boolean fixed points coincide with BooleCube and Petri equilibria across all 2^n corners; trap spaces yield constant multilinear targets on their continuous faces; the 1-node NOT rule has no Boolean fixed point yet a unique smooth attracting equilibrium at x* = 1/2 with derivative -2; unate monotone Boolean rules have sign-compatible multilinear partial derivatives on [0, 1]^d; and accepted boolean-petri-correspondence/1 certificates soundly certify all three invariants."
     }
   ]
 }

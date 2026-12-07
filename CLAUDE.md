@@ -17,6 +17,10 @@ categorical composition (`compose`, `otimes`, `oapply`, `dom`, `codom`, `apex`, 
   `AbstractOpenEcologicalSystem`, `EcologyInterface`, `OpenResistorCospan`,
   `OpenReserveCospan`, `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`,
   `OpenBipartiteCospan`, `OpenTransferCospan`.
+- `src/petri.jl`: native Catlab/ACSets `SchPetriNet`/`PetriNet`, `OpenPetriCospan`,
+  `open_petri_cospan`, `stoichiometry_matrix`, `check_pinvariant`, `mass_action_ode`, plus
+  weakdep extension entry points `to_petri_net`, `check_boolecube_petri_commutation`,
+  `check_sign_functor_naturality`, and `to_stockflow_net`.
 - `src/lawvere.jl`: `LawvereCategory`, `triangle_defect`, `check_lawvere_axioms`,
   `tropical_compose`, `tropical_closure`, `change_of_base`, `enriched_magnitude`,
   `as_lawvere_category`.
@@ -29,9 +33,9 @@ categorical composition (`compose`, `otimes`, `oapply`, `dom`, `codom`, `apex`, 
   `optimal_subpresheaf`, `conception_global_sections`, `ConceptualSlippageReport`,
   `check_conceptual_slippage`, `commitment_presheaf_audit` (Wave 8, Newman & Peres-Neto
   2026, Fig. 3).
-- `src/certificates.jl`: Ten exact `Rational{BigInt}` pre-verified JSON certificate
+- `src/certificates.jl`: Eleven exact `Rational{BigInt}` pre-verified JSON certificate
   exporters paired with `proofs/CheckCertificate.lean`.
-- `ext/`: 21 zero-overwrite weak-dependency extensions covering Waves 1–7 and
+- `ext/`: 22 zero-overwrite weak-dependency extensions covering Waves 1–9 and
   `CategoricalDecisionAnalysis`.
 - `proofs/`: Lean 4.30 library `CategoricalEcologyProofs` + executable `check_certificate`
   (sharing `../../.lake-packages`, path-requiring `FiniteKernels.jl/proofs`,

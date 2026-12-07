@@ -79,6 +79,7 @@ Abstract supertype for all Catlab-backed open ecological structured/decorated co
 - [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`)
 - [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`)
 - [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`)
+- [`OpenPetriCospan`](@ref) (`LogicalEcologicalNetworks.jl` & native Catlab Petri nets)
 
 Every subtype supports the unified Catlab interface:
 `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (also via qualified
@@ -761,6 +762,7 @@ function open_stock_flow_cospan(model; kwargs...)
             :CategoricalEcologyPVAExt,
             :CategoricalEcologyBipartiteNetworksExt,
             :CategoricalEcologyEffectiveSizeExt,
+            :CategoricalEcologyLogicalNetworksExt,
         )
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && ext._handles_stock_flow(model)

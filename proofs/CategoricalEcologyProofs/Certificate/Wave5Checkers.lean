@@ -6,6 +6,7 @@ import CategoricalEcologyProofs.Finite.EffectivePopulationSize
 import CategoricalEcologyProofs.Finite.BipartiteNetworks
 import CategoricalEcologyProofs.Finite.Wave7Categorical
 import CategoricalEcologyProofs.Finite.Wave8ContestedConcepts
+import CategoricalEcologyProofs.Finite.Wave9BooleanPetri
 import DecisionAnalysisProofs.Certificate.Check
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Factorial.Basic
@@ -820,5 +821,120 @@ theorem RawConceptionSlippage.accepts_sound (r : RawConceptionSlippage)
   · intro hnone a hsec
     rw [hnone] at hgs
     exact hgs a ((isGlobalSection_iff_forall_le r.U ha a).mp hsec)
+
+/-! ### 11. Wave 9 Boolean-to-Petri correspondence (`"boolean-petri-correspondence/1"`) -/
+
+/-- Little-endian bitmask encoding `∑_i (if b i then 2^i else 0)` of a Boolean state `b`. -/
+def maskOfBits {n : ℕ} (b : Fin n → Bool) : ℕ :=
+  ∑ i : Fin n, if b i then 2 ^ i.val else 0
+
+/-- Little-endian Boolean state decoding `i ↦ Nat.testBit m i` of an integer mask `m`. -/
+def bitsOfMask (n m : ℕ) : Fin n → Bool :=
+  fun i => Nat.testBit m i.val
+
+structure RawBooleanPetri where
+  nVars : ℕ
+  truthTables : List (List Bool)
+  tau : List ℚ
+  testState : List ℚ
+  petriRhs : List ℚ
+  boolecubeRhs : List ℚ
+  fixedPoints : List ℕ
+
+def RawBooleanPetri.B (r : RawBooleanPetri) (i : Fin r.nVars) (b : Fin r.nVars → Bool) : Bool :=
+  (r.truthTables.getD i.val []).getD (maskOfBits b) false
+
+def RawBooleanPetri.tauVec (r : RawBooleanPetri) : Fin r.nVars → ℚ :=
+  vec r.tau r.nVars
+
+def RawBooleanPetri.xVec (r : RawBooleanPetri) : Fin r.nVars → ℚ :=
+  vec r.testState r.nVars
+
+def RawBooleanPetri.petriRhsVec (r : RawBooleanPetri) : Fin r.nVars → ℚ :=
+  vec r.petriRhs r.nVars
+
+def RawBooleanPetri.boolecubeRhsVec (r : RawBooleanPetri) : Fin r.nVars → ℚ :=
+  vec r.boolecubeRhs r.nVars
+
+def RawBooleanPetri.Accepts (r : RawBooleanPetri) : Prop :=
+  0 < r.nVars ∧
+  r.truthTables.length = r.nVars ∧
+  (∀ row ∈ r.truthTables, row.length = 2 ^ r.nVars) ∧
+  r.tau.length = r.nVars ∧
+  (∀ i : Fin r.nVars, 0 < r.tauVec i) ∧
+  r.testState.length = r.nVars ∧
+  (∀ i : Fin r.nVars, 0 ≤ r.xVec i ∧ r.xVec i ≤ 1) ∧
+  r.petriRhs.length = r.nVars ∧
+  r.boolecubeRhs.length = r.nVars ∧
+  (∀ i : Fin r.nVars, r.petriRhsVec i = mintermMassActionRhs r.B r.tauVec r.xVec i) ∧
+  (∀ i : Fin r.nVars, r.boolecubeRhsVec i = booleCubeRhs r.B r.tauVec r.xVec i) ∧
+  (∀ i : Fin r.nVars, r.petriRhsVec i = r.boolecubeRhsVec i) ∧
+  (∀ m ∈ r.fixedPoints, m < 2 ^ r.nVars ∧
+    ∀ i : Fin r.nVars, r.B i (bitsOfMask r.nVars m) = bitsOfMask r.nVars m i) ∧
+  (∀ b : Fin r.nVars → Bool,
+    (maskOfBits b ∈ r.fixedPoints) ↔ (∀ i : Fin r.nVars, r.B i b = b i))
+
+instance (r : RawBooleanPetri) : Decidable r.Accepts := by
+  unfold RawBooleanPetri.Accepts
+  infer_instance
+
+def checkBooleanPetri (r : RawBooleanPetri) : Bool := decide r.Accepts
+
+/-- Soundness of `"boolean-petri-correspondence/1"`: if accepted,
+1. `0 < r.nVars`, every relaxation time `tau_i > 0`, and `testState ∈ [0, 1]^n`;
+2. every complementary-place minterm transition of the induced Petri net preserves the
+   exact P-invariant `m(j_off) + m(j_on)` across all markings and firing rates;
+3. the exported `petri_rhs` and `boolecube_rhs` agree identically at `testState` AND the
+   full Petri-arc mass-action ODE equals the canonical BooleCube ODE at EVERY rational state
+   `x : Fin n → ℚ`;
+4. `fixed_points` matches the exact Boolean fixed points `B(b) = b` across all `2^n`
+   vertices, which coincide identically with the vertex equilibria of both `booleCubeRhs`
+   and `petriMintermRhs`. -/
+theorem RawBooleanPetri.accepts_sound (r : RawBooleanPetri)
+    (h : checkBooleanPetri r = true) :
+    0 < r.nVars ∧
+    (∀ i : Fin r.nVars, 0 < r.tauVec i) ∧
+    (∀ i : Fin r.nVars, 0 ≤ r.xVec i ∧ r.xVec i ≤ 1) ∧
+    (∀ (i j : Fin r.nVars) (row : Fin r.nVars → Bool) (m : Fin r.nVars × Bool → ℚ) (rate : ℚ),
+      (m (j, false) + rate * mintermStoich i row (r.B i row) (j, false)) +
+        (m (j, true) + rate * mintermStoich i row (r.B i row) (j, true)) =
+          m (j, false) + m (j, true)) ∧
+    (∀ i : Fin r.nVars,
+      r.petriRhsVec i = r.boolecubeRhsVec i ∧
+      r.petriRhsVec i = petriMintermRhs r.B r.tauVec r.xVec i ∧
+      r.boolecubeRhsVec i = booleCubeRhs r.B r.tauVec r.xVec i) ∧
+    (∀ (x : Fin r.nVars → ℚ) (i : Fin r.nVars),
+      petriMintermRhs r.B r.tauVec x i = booleCubeRhs r.B r.tauVec x i) ∧
+    (∀ b : Fin r.nVars → Bool,
+      ((maskOfBits b ∈ r.fixedPoints) ↔ (∀ i : Fin r.nVars, r.B i b = b i)) ∧
+      ((∀ i : Fin r.nVars, r.B i b = b i) ↔
+        (∀ i : Fin r.nVars, booleCubeRhs r.B r.tauVec (vertexRat b) i = 0)) ∧
+      ((∀ i : Fin r.nVars, r.B i b = b i) ↔
+        (∀ i : Fin r.nVars, petriMintermRhs r.B r.tauVec (vertexRat b) i = 0))) := by
+  have hA : r.Accepts := of_decide_eq_true h
+  rcases hA with ⟨hn, _, _, _, htau, _, hx, _, _, hpr, hbc, heq, _, hfp⟩
+  refine ⟨hn, htau, hx, ?_, ?_, ?_, ?_⟩
+  · intro i j row m rate
+    exact (petri_complementary_pinvariant i j row (r.B i row) m rate).2
+  · intro i
+    refine ⟨heq i, ?_, hbc i⟩
+    rw [hpr i, mass_action_minterm_eq_boolecube, ← petri_mass_action_eq_boolecube]
+  · intro x i
+    exact petri_mass_action_eq_boolecube r.B r.tauVec x i
+  · intro b
+    refine ⟨hfp b, ?_, ?_⟩
+    · constructor
+      · intro hB i
+        exact (boolecube_vertex_fixed_point_iff r.B r.tauVec htau b i).mp (hB i)
+      · intro hz i
+        exact (boolecube_vertex_fixed_point_iff r.B r.tauVec htau b i).mpr (hz i)
+    · constructor
+      · intro hB i
+        rw [petri_mass_action_eq_boolecube]
+        exact (boolecube_vertex_fixed_point_iff r.B r.tauVec htau b i).mp (hB i)
+      · intro hz i
+        have hzi := hz i
+        rw [petri_mass_action_eq_boolecube] at hzi
+        exact (boolecube_vertex_fixed_point_iff r.B r.tauVec htau b i).mpr hzi
 
 end CategoricalEcologyProofs.Certificate

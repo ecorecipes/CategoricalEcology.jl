@@ -26,6 +26,8 @@ const BIPARTITE_MODULARITY_CERTIFICATE_SCHEMA = "bipartite-modularity-null/1"
 const PROVENANCE_POOLING_CERTIFICATE_SCHEMA = "provenance-pooling-bound/1"
 """Schema identifier `"conception-slippage/1"` for Wave 8 conception-presheaf conceptual slippage & global-section certificates."""
 const CONCEPTION_SLIPPAGE_CERTIFICATE_SCHEMA = "conception-slippage/1"
+"""Schema identifier `"boolean-petri-correspondence/1"` for Wave 9 Boolean-to-Petri mass-action / BooleCube correspondence certificates."""
+const BOOLEAN_PETRI_CERTIFICATE_SCHEMA = "boolean-petri-correspondence/1"
 
 function _to_exact_rat(x::Real, what::AbstractString)
     if x isa Integer
@@ -1128,4 +1130,231 @@ function export_conception_slippage_certificate(
         claimed_max_slippage = claimed_max_slippage,
         denominator_limit = denominator_limit
     )
+end
+
+# 11. Wave 9 Boolean-to-Petri mass-action / BooleCube correspondence (`boolean-petri-correspondence/1`)
+function _minterm_poly_rat(
+        table::AbstractVector{Bool},
+        x::Vector{Rational{BigInt}}
+    )::Rational{BigInt}
+    n = length(x)
+    nrows = 1 << n
+    acc = zero(Rational{BigInt})
+    one_q = one(Rational{BigInt})
+    @inbounds for mask in 0:(nrows - 1)
+        table[mask + 1] || continue
+        w = one_q
+        for r in 1:n
+            bit = ((mask >> (r - 1)) & 1) == 1
+            w *= bit ? x[r] : (one_q - x[r])
+        end
+        acc += w
+    end
+    return acc
+end
+
+"""
+    export_boolean_petri_certificate(dest, truth_tables, tau, test_state)
+    export_boolean_petri_certificate(truth_tables, tau, test_state)
+    export_boolean_petri_certificate(dest, bn, test_state; tau = ..., inputs = nothing)
+    export_boolean_petri_certificate(bn, test_state; tau = ..., inputs = nothing)
+
+Verify and export an exact rational `"boolean-petri-correspondence/1"` certificate witnessing
+for a finite autonomous Boolean network on `1 ≤ n ≤ 8` variables (each `truth_tables[i]` of
+length `2^n`, indexed by little-endian bitmask `0:(2^n - 1)`), exact positive relaxation
+times `tau`, and exact rational test state `test_state ∈ [0, 1]^n`:
+
+1. Exact complementary-place P-invariant preservation (`m_off + m_on` conserved on every
+   minterm transition of the native [`PetriNet`](@ref));
+2. Exact rational commutation identity
+   `mass_action_minterm(test_state)[i] == boolecube_rhs(test_state)[i]` for every `i`;
+3. Exact Boolean vertex fixed-point correspondence
+   `B(b) == b ⟺ boolecube_rhs(b) == 0 ⟺ mass_action_minterm(b) == 0` across all `2^n`
+   Boolean vertices (paired with
+   `CategoricalEcologyProofs.Certificate.RawBooleanPetri.accepts_sound`).
+
+The `BooleanNetwork` overloads require `using LogicalEcologicalNetworks`. Passing
+`dest = nothing` (or omitting `dest`) returns the JSON string.
+"""
+function export_boolean_petri_certificate(
+        dest,
+        truth_tables::AbstractVector{<:AbstractVector{Bool}},
+        tau::AbstractVector{<:Real},
+        test_state::AbstractVector{<:Real}
+    )
+    n = length(truth_tables)
+    (1 <= n <= 8) || throw(
+        CertificateValidationError(
+            BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+            "require 1 <= n_vars <= 8 for exhaustive 2^n verification, got $n"
+        )
+    )
+    nrows = 1 << n
+    for (i, tbl) in enumerate(truth_tables)
+        length(tbl) == nrows || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "truth_tables[$i] length ($(length(tbl))) != 2^$n ($nrows)"
+            )
+        )
+    end
+    length(tau) == n || throw(
+        CertificateValidationError(
+            BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+            "tau length ($(length(tau))) != n_vars ($n)"
+        )
+    )
+    length(test_state) == n || throw(
+        CertificateValidationError(
+            BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+            "test_state length ($(length(test_state))) != n_vars ($n)"
+        )
+    )
+
+    tau_q = Rational{BigInt}[_to_exact_rat(t, "tau") for t in tau]
+    for (i, t) in enumerate(tau_q)
+        t > zero(Rational{BigInt}) || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "tau[$i] = $t must be strictly positive"
+            )
+        )
+    end
+    x_q = Rational{BigInt}[_to_exact_rat(v, "test_state") for v in test_state]
+    zero_q = zero(Rational{BigInt})
+    one_q = one(Rational{BigInt})
+    for (i, v) in enumerate(x_q)
+        (zero_q <= v <= one_q) || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "test_state[$i] = $v must lie in [0, 1]"
+            )
+        )
+    end
+
+    # Construct the exact native complementary-place minterm PetriNet
+    pn = PetriNet{Symbol}()
+    for i in 1:n
+        add_part!(pn, :S; sname = Symbol(:x, i, :_off))
+        add_part!(pn, :S; sname = Symbol(:x, i, :_on))
+    end
+    rates = Rational{BigInt}[]
+    for i in 1:n
+        tbl = truth_tables[i]
+        rate_i = one_q / tau_q[i]
+        p_off = 2 * i - 1
+        p_on = 2 * i
+        for mask in 0:(nrows - 1)
+            active = Bool(tbl[mask + 1])
+            tid = add_part!(
+                pn, :T;
+                tname = Symbol(:x, i, active ? :_act_ : :_deact_, mask)
+            )
+            push!(rates, rate_i)
+            if active
+                add_part!(pn, :I; it = tid, is = p_off)
+                add_part!(pn, :O; ot = tid, os = p_on)
+            else
+                add_part!(pn, :I; it = tid, is = p_on)
+                add_part!(pn, :O; ot = tid, os = p_off)
+            end
+            for r in 1:n
+                bit = ((mask >> (r - 1)) & 1) == 1
+                cat_p = bit ? (2 * r) : (2 * r - 1)
+                add_part!(pn, :I; it = tid, is = cat_p)
+                add_part!(pn, :O; ot = tid, os = cat_p)
+            end
+        end
+    end
+
+    # 1. Verify complementary-place P-invariants exactly over Int
+    for i in 1:n
+        w = zeros(Int, 2 * n)
+        w[2 * i - 1] = 1
+        w[2 * i] = 1
+        pinv_res = check_pinvariant(pn, w; atol = 0)
+        pinv_res.all_pass || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "complementary P-invariant violated for variable $i"
+            )
+        )
+    end
+
+    # 2. Verify exact rational commutation mass_action_ode == boolecube_rhs at test_state
+    f_ma = mass_action_ode(pn, rates)
+    m_test = Vector{Rational{BigInt}}(undef, 2 * n)
+    for i in 1:n
+        m_test[2 * i - 1] = one_q - x_q[i]
+        m_test[2 * i] = x_q[i]
+    end
+    dm_test = f_ma(m_test)
+    petri_rhs = Rational{BigInt}[dm_test[2 * i] for i in 1:n]
+    bc_rhs = Rational{BigInt}[
+        (_minterm_poly_rat(truth_tables[i], x_q) - x_q[i]) / tau_q[i] for i in 1:n
+    ]
+    for i in 1:n
+        dm_test[2 * i - 1] == -dm_test[2 * i] || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "complementary derivative balance failed at coordinate $i"
+            )
+        )
+        petri_rhs[i] == bc_rhs[i] || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "mass-action/BooleCube mismatch at coordinate $i: $(petri_rhs[i]) != $(bc_rhs[i])"
+            )
+        )
+    end
+
+    # 3. Verify exact Boolean vertex fixed-point correspondence across all 2^n vertices
+    fixed_points = Int[]
+    v_state = Vector{Rational{BigInt}}(undef, n)
+    v_mark = Vector{Rational{BigInt}}(undef, 2 * n)
+    for mask in 0:(nrows - 1)
+        is_fp = true
+        for i in 1:n
+            bit = ((mask >> (i - 1)) & 1) == 1
+            v_state[i] = bit ? one_q : zero_q
+            v_mark[2 * i - 1] = bit ? zero_q : one_q
+            v_mark[2 * i] = bit ? one_q : zero_q
+            if Bool(truth_tables[i][mask + 1]) != bit
+                is_fp = false
+            end
+        end
+        dm_v = f_ma(v_mark)
+        ode_fp = all(i -> dm_v[2 * i] == zero_q, 1:n)
+        bc_fp = all(
+            i -> (_minterm_poly_rat(truth_tables[i], v_state) - v_state[i]) / tau_q[i] == zero_q,
+            1:n
+        )
+        (is_fp == ode_fp && is_fp == bc_fp) || throw(
+            CertificateValidationError(
+                BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+                "vertex fixed-point correspondence failed at mask $mask"
+            )
+        )
+        is_fp && push!(fixed_points, mask)
+    end
+
+    payload = Dict{String, Any}(
+        "schema" => BOOLEAN_PETRI_CERTIFICATE_SCHEMA,
+        "n_vars" => n,
+        "truth_tables" => [Bool[Bool(v) for v in tbl] for tbl in truth_tables],
+        "tau" => [_rat_str(t) for t in tau_q],
+        "test_state" => [_rat_str(v) for v in x_q],
+        "petri_rhs" => [_rat_str(v) for v in petri_rhs],
+        "boolecube_rhs" => [_rat_str(v) for v in bc_rhs],
+        "fixed_points" => fixed_points
+    )
+    return _write_cert_json(dest, payload)
+end
+
+function export_boolean_petri_certificate(
+        truth_tables::AbstractVector{<:AbstractVector{Bool}},
+        tau::AbstractVector{<:Real},
+        test_state::AbstractVector{<:Real}
+    )
+    return export_boolean_petri_certificate(nothing, truth_tables, tau, test_state)
 end

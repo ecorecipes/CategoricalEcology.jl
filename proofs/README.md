@@ -48,13 +48,19 @@ sharing the sibling `../../.lake-packages` Mathlib v4.30.0 checkout and importin
   characterisation and convex stability (`global_section_iff_zero_slippage_all`,
   `convex_conception_preserves_global_section`), and constructive conservation trolley
   counterexample (`strict_trolley_no_global_section`).
+- `CategoricalEcologyProofs/Finite/Wave9BooleanPetri.lean` — Wave 9 Boolean-to-Petri
+  commuting functor square (`petri_complementary_pinvariant`, `minterm_partition_of_unity`,
+  `mass_action_minterm_eq_boolecube`, `petri_mass_action_eq_boolecube`,
+  `boolecube_vertex_fixed_point_iff`, `trap_space_face_invariant`,
+  `not_cycle_smooth_fixed_point`, `unate_positive_partial_nonneg`,
+  `unate_negative_partial_nonpos`).
 - `CategoricalEcologyProofs/Certificate/Wave5Checkers.lean` & `CheckCertificate.lean` —
   Decidable `ℚ` certificate checkers with proved soundness theorems (`accepts_sound`) for
-  all ten JSON schemas exported by `CategoricalEcology.jl` (20 fixtures: 10 valid, 10
+  all eleven JSON schemas exported by `CategoricalEcology.jl` (22 fixtures: 11 valid, 11
   tampered).
-- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Fifteen ShadowBench SA-PASS
+- `CategoricalEcologyProofs/Shadows/*.lean` & `shadows.json` — Sixteen ShadowBench SA-PASS
   ([arXiv:2608.29270v1](https://arxiv.org/html/2608.29270v1)) semantic-alignment shadow
-  modules (51 atomic shadows, 81 verified Forward/Backward/Anchor declarations).
+  modules (55 atomic shadows, 87 verified Forward/Backward/Anchor declarations).
 
 ## Building & Auditing
 

@@ -20,6 +20,7 @@ HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LandscapeConnectivity = "b760f845-b426-4ab4-8e34-5d4dbe26d3f7"
 LandscapeDisturbance = "9e2aaea9-95f9-4919-93a0-7cc1094aa84e"
+LogicalEcologicalNetworks = "4fa106bc-3dee-4a68-93ec-ef5d7faa808b"
 ModelProvenance = "652e14c7-b9be-435a-ab9a-9dbf84f10d7a"
 PopulationViability = "44bf1db3-0ef7-4c2c-b702-c00d6b5bca85"
 ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
@@ -46,6 +47,7 @@ EffectivePopulationSize = {rev = "main", url = "https://github.com/ecorecipes/Ef
 ExpertElicitation = {rev = "main", url = "https://github.com/ecorecipes/ExpertElicitation.jl"}
 LandscapeConnectivity = {rev = "main", url = "https://github.com/ecorecipes/LandscapeConnectivity.jl"}
 LandscapeDisturbance = {rev = "main", url = "https://github.com/ecorecipes/LandscapeDisturbance.jl"}
+LogicalEcologicalNetworks = {rev = "main", url = "https://github.com/ecorecipes/LogicalEcologicalNetworks.jl"}
 ModelProvenance = {rev = "main", url = "https://github.com/ecorecipes/ModelProvenance.jl"}
 PopulationViability = {rev = "main", url = "https://github.com/ecorecipes/PopulationViability.jl"}
 ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}

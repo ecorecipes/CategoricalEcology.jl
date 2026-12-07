@@ -7,4 +7,5 @@ import CategoricalEcologyProofs.Finite.EffectivePopulationSize
 import CategoricalEcologyProofs.Finite.BipartiteNetworks
 import CategoricalEcologyProofs.Finite.Wave7Categorical
 import CategoricalEcologyProofs.Finite.Wave8ContestedConcepts
+import CategoricalEcologyProofs.Finite.Wave9BooleanPetri
 import CategoricalEcologyProofs.Certificate.Wave5Checkers

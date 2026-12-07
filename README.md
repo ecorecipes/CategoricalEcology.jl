@@ -10,22 +10,27 @@ All domain packages (`LandscapeConnectivity.jl`, `LandscapeDisturbance.jl`,
 `WildlifeEpidemiology.jl`, `PopulationViability.jl`, `BipartiteEcologicalNetworks.jl`,
 `EffectivePopulationSize.jl`, `ModelProvenance.jl`, `EcologicalMetaAnalysis.jl`,
 `EcologicalCausalInference.jl`, `AssistedAdaptationDesign.jl`,
-`EcologicalSensitivity.jl`) stay strictly **Catlab-free,
+`EcologicalSensitivity.jl`, `LogicalEcologicalNetworks.jl`) stay strictly **Catlab-free,
 GATlab-free, ACSets-free, and proof-free**. Loading `CategoricalEcology.jl` alongside
-any subset of them (up to all 21 weak-dependency extensions simultaneously) activates
+any subset of them (up to all 22 weak-dependency extensions simultaneously) activates
 zero-overwrite weak-dependency extensions providing one cohesive categorical interface
 across spatial, trophic, mutualistic, phylogenetic, population-genetic, meta-analytic,
-causal, assisted-adaptation, sensitivity, provenance, monitoring, and governance scales:
+causal, assisted-adaptation, sensitivity, provenance, logical/Petri, monitoring, and
+governance scales:
 
-- **Structured & Decorated Cospans**: Catlab ACSet schemas `EcologicalGraph` and
-  `StockFlowNet`, common supertype `AbstractOpenEcologicalSystem`, and concrete open
-  systems `OpenResistorCospan` (with exact Baez–Fong `kron_reduce` and Catlab `@relation`
-  UWD `oapply`), `OpenReserveCospan` (boundary gluing + lax monoidal
-  `pareto_minkowski_sum`), `OpenStockFlowCospan` (stoichiometric conservation
-  `is_mass_conserving` + `SubStoch` `leontief_morphism`), `OpenWatershedCospan`,
+- **Structured & Decorated Cospans**: Catlab ACSet schemas `EcologicalGraph`,
+  `StockFlowNet`, and native `PetriNet` (zero `AlgebraicPetri` dependency), common supertype
+  `AbstractOpenEcologicalSystem`, and concrete open systems `OpenResistorCospan` (with exact
+  Baez–Fong `kron_reduce` and Catlab `@relation` UWD `oapply`), `OpenReserveCospan`
+  (boundary gluing + lax monoidal `pareto_minkowski_sum`), `OpenStockFlowCospan`
+  (stoichiometric conservation `is_mass_conserving` + `SubStoch` `leontief_morphism`, plus
+  `to_stockflow_net` for gLV abundance realizations), `OpenWatershedCospan`,
   `OpenFireCospan`, `OpenBipartiteCospan` (bipartite-preserving gluing,
-  `barber_modularity_audit`, and `mutualistic_feasibility_cone`), and
-  `OpenTransferCospan` (cross-taxon proxy transfer gluing via `meta_transfer_cospan`).
+  `barber_modularity_audit`, and `mutualistic_feasibility_cone`), `OpenTransferCospan`
+  (cross-taxon proxy transfer gluing via `meta_transfer_cospan`), and `OpenPetriCospan`
+  (`stoichiometry_matrix`, `check_pinvariant`, exact rational `mass_action_ode`,
+  `to_petri_net`, `check_boolecube_petri_commutation`, and `check_sign_functor_naturality`
+  realising the exact commuting square `MassAction ∘ F_Petri^minterm = BooleCube`).
 - **Lawvere `[0, ∞]`-Enriched Categories**: `LawvereCategory` (symmetric and asymmetric),
   `check_lawvere_axioms`, `tropical_compose`, `tropical_closure`, and Leinster's
   `change_of_base` and `enriched_magnitude` via one unified `as_lawvere_category` lifter.
@@ -50,8 +55,12 @@ causal, assisted-adaptation, sensitivity, provenance, monitoring, and governance
   NODF bounds, Wave 7 evidence-grade meet-semilattice / IVW pooling convexity / exact
   permutation Shapley efficiency / Ryman–Laikre retention sub-multiplicativity, and Wave 8
   conception presheaves / broken-naturality conceptual slippage / global-section convex
-  stability / conservation trolley counterexample, plus `lake exe check_certificate`
-  verifying ten exact rational JSON certificate schemas exported directly from Julia.
+  stability / conservation trolley counterexample, and Wave 9 Boolean-to-Petri
+  complementary P-invariants / minterm partition of unity / exact
+  `MassAction ∘ F_Petri^minterm = BooleCube` / vertex fixed-point correspondence /
+  trap-space face invariance / 1-node `NOT` counterexample / unate sign-functor
+  monotonicity, plus `lake exe check_certificate` verifying eleven exact rational JSON
+  certificate schemas exported directly from Julia.
 
 ## Quick Start
 

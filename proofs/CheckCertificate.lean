@@ -12,6 +12,7 @@ Decides exact rational Wave 5 certificates exported by `CategoricalEcology.jl/sr
 * `"bipartite-modularity-null/1"`
 * `"provenance-pooling-bound/1"`
 * `"conception-slippage/1"`
+* `"boolean-petri-correspondence/1"`
 
 Exit codes: 0 = accepted (proved soundness theorem applies), 1 = rejected, 2 = malformed JSON/schema.
 -/
@@ -60,6 +61,10 @@ def ratMatrix (j : Json) : Except String (List (List ℚ)) := do
 def natListList (j : Json) : Except String (List (List ℕ)) := do
   let arr ← j.getArr?
   arr.toList.mapM natList
+
+def boolListList (j : Json) : Except String (List (List Bool)) := do
+  let arr ← j.getArr?
+  arr.toList.mapM boolList
 
 def parseEvidenceGrade (s : String) : Except String EvidenceGrade :=
   match s with
@@ -260,6 +265,24 @@ def runConceptionSlippage (j : Json) : IO UInt32 := do
     IO.println s!"schema: conception-slippage/1, conceptions: {r.nConceptions}, actions: {r.nActions}, accepted: {if ok then "yes" else "no"}"
     return if ok then 0 else 1
 
+def runBooleanPetri (j : Json) : IO UInt32 := do
+  let parsed : Except String RawBooleanPetri := do
+    pure {
+      nVars := ← natOfJson (← field j "n_vars")
+      truthTables := ← boolListList (← field j "truth_tables")
+      tau := ← ratList (← field j "tau")
+      testState := ← ratList (← field j "test_state")
+      petriRhs := ← ratList (← field j "petri_rhs")
+      boolecubeRhs := ← ratList (← field j "boolecube_rhs")
+      fixedPoints := ← natList (← field j "fixed_points")
+    }
+  match parsed with
+  | .error e => IO.eprintln s!"malformed boolean-petri-correspondence certificate: {e}"; return 2
+  | .ok r =>
+    let ok := checkBooleanPetri r
+    IO.println s!"schema: boolean-petri-correspondence/1, vars: {r.nVars}, fixed_points: {r.fixedPoints.length}, accepted: {if ok then "yes" else "no"}"
+    return if ok then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -280,6 +303,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok "bipartite-modularity-null/1" => runBipartiteModularityNull j
         | .ok "provenance-pooling-bound/1" => runProvenancePooling j
         | .ok "conception-slippage/1" => runConceptionSlippage j
+        | .ok "boolean-petri-correspondence/1" => runBooleanPetri j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

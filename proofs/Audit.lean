@@ -97,6 +97,7 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.Certificate.RawBipartiteModularityNull.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawProvenancePooling.accepts_sound
 #print axioms CategoricalEcologyProofs.Certificate.RawConceptionSlippage.accepts_sound
+#print axioms CategoricalEcologyProofs.Certificate.RawBooleanPetri.accepts_sound
 
 -- Wave 7 categorical theorems (ModelProvenance, EcologicalMetaAnalysis, EcologicalSensitivity, AssistedAdaptationDesign)
 #print axioms CategoricalEcologyProofs.meetGrade_rank
@@ -147,3 +148,22 @@ import CategoricalEcologyProofs
 #print axioms CategoricalEcologyProofs.nonneg_combination_preserves_global_section
 #print axioms CategoricalEcologyProofs.convex_conception_preserves_global_section
 #print axioms CategoricalEcologyProofs.strict_trolley_no_global_section
+
+-- Wave 9 Boolean-to-Petri mass-action / BooleCube commuting square (Gaucherel-Pommereau 2019, Baez-Pollard 2017, Wittmann 2009)
+#print axioms CategoricalEcologyProofs.mintermStoich_values
+#print axioms CategoricalEcologyProofs.petri_complementary_pinvariant
+#print axioms CategoricalEcologyProofs.minterm_partition_of_unity
+#print axioms CategoricalEcologyProofs.booleCubePoly_add_complement
+#print axioms CategoricalEcologyProofs.mass_action_minterm_eq_boolecube
+#print axioms CategoricalEcologyProofs.minterm_monomial_eq
+#print axioms CategoricalEcologyProofs.petri_mass_action_eq_boolecube
+#print axioms CategoricalEcologyProofs.mintermWeight_vertex
+#print axioms CategoricalEcologyProofs.booleCubePoly_vertex
+#print axioms CategoricalEcologyProofs.boolecube_vertex_fixed_point_iff
+#print axioms CategoricalEcologyProofs.mintermWeight_eq_zero_of_not_in_subspace
+#print axioms CategoricalEcologyProofs.trap_space_face_invariant
+#print axioms CategoricalEcologyProofs.booleCubePoly_affine_in_coord
+#print axioms CategoricalEcologyProofs.booleCubePartial_eq_context_sum
+#print axioms CategoricalEcologyProofs.not_cycle_smooth_fixed_point
+#print axioms CategoricalEcologyProofs.unate_positive_partial_nonneg
+#print axioms CategoricalEcologyProofs.unate_negative_partial_nonpos

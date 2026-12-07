@@ -13,7 +13,7 @@ packages activates zero-overwrite weak-dependency extensions unifying them under
 
 1. **Structured & Decorated Cospans** (`OpenResistorCospan`, `OpenReserveCospan`,
    `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`, `OpenBipartiteCospan`,
-   `OpenTransferCospan`).
+   `OpenTransferCospan`, `OpenPetriCospan`).
 2. **Lawvere ``[0, \infty]``-Enriched Categories** (`LawvereCategory`, `tropical_closure`,
    Leinster `change_of_base`, and `enriched_magnitude`).
 3. **Polymatroids, Presheaves, Coalgebras, Retention Monoids, Optics & Pipelines**
@@ -27,6 +27,15 @@ packages activates zero-overwrite weak-dependency extensions unifying them under
    operationalising Newman & Peres-Neto (2026, *Ecological Monographs*,
    `10.1002/ecm.70098`, Fig. 3) by casting conceptual slippage as broken naturality and
    conception-unanimous decisions as global sections.
-5. **Exact Rational Lean 4 Certificates** (`proofs/` + `lake exe check_certificate` covering
-   10 schemas and 20 fixtures across 21 simultaneous weak-dependency extensions, with
-   15/15 ShadowBench SA-PASS claims).
+5. **Native Open Petri Nets & Boolean-to-ODE Commuting Square (Wave 9)**
+   (`SchPetriNet`, `PetriNet`, `OpenPetriCospan`, `open_petri_cospan`,
+   `stoichiometry_matrix`, `check_pinvariant`, `mass_action_ode`, `to_petri_net`,
+   `check_boolecube_petri_commutation`, `check_sign_functor_naturality`,
+   `to_stockflow_net`), formalising the exact commuting functor square
+   ``\mathbf{MassAction} \circ F_{\mathrm{Petri}}^{\mathrm{minterm}} = \mathbf{BooleCube}``
+   (Gaucherel & Pommereau 2019; Baez & Pollard 2017; Wittmann et al. 2009) via
+   zero-overwrite weak-dependency extension #22 (`LogicalEcologicalNetworks.jl`) without
+   any external `AlgebraicPetri` dependency.
+6. **Exact Rational Lean 4 Certificates** (`proofs/` + `lake exe check_certificate` covering
+   11 schemas and 22 fixtures across 22 simultaneous weak-dependency extensions, with
+   16/16 ShadowBench SA-PASS claims).

@@ -361,4 +361,26 @@ using JSON
             nothing, Rational{Int}[1 // 1 2 // 1], [(1, 9)]
         )
     end
+
+    @testset "11. boolean-petri-correspondence/1" begin
+        # 3-variable incoherent feed-forward loop (Paulevé et al. 2020):
+        # B1 = 1, B2 = x1, B3 = !x1 & x2
+        # Bitmask ordering: bit 0 = x1, bit 1 = x2, bit 2 = x3
+        t1 = fill(true, 8)
+        t2 = Bool[((m >> 0) & 1) == 1 for m in 0:7]
+        t3 = Bool[(((m >> 0) & 1) == 0) && (((m >> 1) & 1) == 1) for m in 0:7]
+        txt = export_boolean_petri_certificate(
+            nothing, [t1, t2, t3],
+            Rational{Int}[1 // 1, 2 // 1, 3 // 1],
+            Rational{Int}[1 // 4, 1 // 2, 2 // 3]
+        )
+        parsed = JSON.parse(txt)
+        @test parsed["schema"] == BOOLEAN_PETRI_CERTIFICATE_SCHEMA
+        @test parsed["n_vars"] == 3
+        @test parsed["fixed_points"] == [3]  # (x1=1, x2=1, x3=0) => mask 0b011 = 3
+        @test parsed["petri_rhs"] == parsed["boolecube_rhs"]
+        _check_roundtrip(txt, d -> (d["petri_rhs"][1] = "0"))
+        _check_roundtrip(txt, d -> (d["fixed_points"] = [0, 3]))
+        _check_roundtrip(txt, d -> (d["boolecube_rhs"][3] = "0"))
+    end
 end

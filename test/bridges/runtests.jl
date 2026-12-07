@@ -25,12 +25,13 @@ import EcologicalMetaAnalysis as EMA
 import EcologicalCausalInference as ECI
 import AssistedAdaptationDesign as AAD
 import EcologicalSensitivity as ES
+import LogicalEcologicalNetworks as LEN
 
-@testset "CategoricalEcology.jl: Live 21-Extension Cross-Ecosystem Bridges" begin
-    @testset "0. Simultaneous 21-extension load & zero export clashes" begin
+@testset "CategoricalEcology.jl: Live 22-Extension Cross-Ecosystem Bridges" begin
+    @testset "0. Simultaneous 22-extension load & zero export clashes" begin
         all_weakdeps = (
             LC, LD, CP, EN, BM, EDM, AM, CDA, EM, EE, BNL, SEG, WE, PVA, BEN,
-            EPS, MP, EMA, ECI, AAD, ES,
+            EPS, MP, EMA, ECI, AAD, ES, LEN,
         )
         expected_exts = (
             :CategoricalEcologyAdaptiveManagementExt,
@@ -47,6 +48,7 @@ import EcologicalSensitivity as ES
             :CategoricalEcologyElicitationExt,
             :CategoricalEcologyLandscapeConnectivityExt,
             :CategoricalEcologyLandscapeDisturbanceExt,
+            :CategoricalEcologyLogicalNetworksExt,
             :CategoricalEcologyMetaAnalysisExt,
             :CategoricalEcologyModelProvenanceExt,
             :CategoricalEcologyMonitoringExt,
@@ -55,8 +57,8 @@ import EcologicalSensitivity as ES
             :CategoricalEcologySocioEcologicalGamesExt,
             :CategoricalEcologyWildlifeEpidemiologyExt,
         )
-        @test length(all_weakdeps) == 21
-        @test length(expected_exts) == 21
+        @test length(all_weakdeps) == 22
+        @test length(expected_exts) == 22
         for ext_name in expected_exts
             @test Base.get_extension(CE, ext_name) !== nothing
         end
@@ -940,5 +942,202 @@ import EcologicalSensitivity as ES
         @test audit_unam.annotated_ledger[:dark_scope].consequential === false
         @test audit_unam.annotated_ledger[:estimator].consequential === nothing
         @test audit_unam.n_consequential == 0
+    end
+
+    @testset "17. Wave 9 LogicalEcologicalNetworks: OpenPetriCospan, MassAction = BooleCube, Sign Naturality & gLV StockFlow" begin
+        lean_bin = joinpath(
+            @__DIR__, "..", "..", "proofs", ".lake", "build", "bin",
+            "check_certificate"
+        )
+        has_lean_bin = isfile(lean_bin)
+
+        # 1. Exact commuting functor square MassAction ∘ F_Petri^minterm = BooleCube
+        dry = LEN.dryland_vsw_network()
+        pn_dry = CE.to_petri_net(dry; tau = Rational{BigInt}[1 // 1, 2 // 1, 3 // 2])
+        @test pn_dry isa CE.OpenPetriCospan{Rational{BigInt}}
+        @test CE.apex(pn_dry) isa CE.PetriNet
+        @test length(CE.dom(pn_dry)) == 6     # 3 exogenous inputs × (off, on)
+        @test length(CE.codom(pn_dry)) == 6   # 3 endogenous vars × (off, on)
+
+        comm_dry_bool = CE.check_boolecube_petri_commutation(
+            dry;
+            encoding = :minterm,
+            tau = Rational{BigInt}[1 // 1, 2 // 1, 3 // 2],
+            inputs = (P = 0 // 1, R = 1 // 1, A = 0 // 1),
+            atol = 0
+        )
+        @test comm_dry_bool.all_pass
+        @test comm_dry_bool.max_defect == 0 // 1
+        @test comm_dry_bool.pinvariant_pass
+        @test comm_dry_bool.vertex_correspondence_pass
+        @test comm_dry_bool.encoding === :minterm
+
+        # Fractional continuous exogenous inputs also commute identically over Rational{BigInt}
+        comm_dry_cont = CE.check_boolecube_petri_commutation(
+            dry;
+            encoding = :minterm,
+            tau = Rational{BigInt}[1 // 1, 3 // 2, 2 // 1],
+            inputs = (P = 1 // 4, R = 3 // 5, A = 1 // 2),
+            atol = 0
+        )
+        @test comm_dry_cont.all_pass
+        @test comm_dry_cont.max_defect == 0 // 1
+
+        # All remaining benchmark networks commute with exact 0 defect under :minterm
+        for bn in (
+                LEN.not_oscillator_network(),
+                LEN.running_rule_network(),
+                LEN.dague_threshold_network(),
+                LEN.pauleve_ffl_network(),
+                LEN.protist_disassembly_network(),
+            )
+            tau_q = fill(Rational{BigInt}(1, 1), length(bn.variables))
+            res = CE.check_boolecube_petri_commutation(bn; encoding = :minterm, tau = tau_q, atol = 0)
+            @test res.all_pass
+            @test res.max_defect == 0 // 1
+            @test res.pinvariant_pass
+            @test res.vertex_correspondence_pass
+        end
+
+        # 2. Overlapping :clause encoding preserves P-invariants yet reveals syntax-dependence defect!
+        rr = LEN.running_rule_network() # Z+ = (A & !B) | C (overlapping clauses)
+        comm_rr_clause = CE.check_boolecube_petri_commutation(
+            rr;
+            encoding = :clause,
+            tau = Rational{BigInt}[1 // 1],
+            inputs = (A = 1 // 2, B = 1 // 4, C = 1 // 2),
+            atol = 0
+        )
+        @test comm_rr_clause.pinvariant_pass
+        @test !comm_rr_clause.all_pass
+        @test comm_rr_clause.max_defect > 0
+        @test comm_rr_clause.encoding === :clause
+
+        # Syntax-equivalent formulas A vs A | (A & B): :minterm is invariant, :clause diverges
+        A_var, B_var = LEN.bvar(:A), LEN.bvar(:B)
+        bn_simple = LEN.BooleanNetwork([LEN.BooleanRule(:Y, A_var)]; inputs = [:A, :B])
+        bn_redund = LEN.BooleanNetwork([LEN.BooleanRule(:Y, A_var | (A_var & B_var))]; inputs = [:A, :B])
+        @test CE.check_boolecube_petri_commutation(
+            bn_simple; encoding = :minterm, tau = Rational{BigInt}[1 // 1],
+            inputs = (A = 1 // 2, B = 1 // 2), atol = 0
+        ).max_defect == 0 // 1
+        @test CE.check_boolecube_petri_commutation(
+            bn_redund; encoding = :minterm, tau = Rational{BigInt}[1 // 1],
+            inputs = (A = 1 // 2, B = 1 // 2), atol = 0
+        ).max_defect == 0 // 1
+        @test CE.check_boolecube_petri_commutation(
+            bn_simple; encoding = :clause, tau = Rational{BigInt}[1 // 1],
+            inputs = (A = 1 // 2, B = 1 // 2), atol = 0
+        ).all_pass
+        @test !CE.check_boolecube_petri_commutation(
+            bn_redund; encoding = :clause, tau = Rational{BigInt}[1 // 1],
+            inputs = (A = 1 // 2, B = 1 // 2), atol = 0
+        ).all_pass
+
+        # Open Petri composition of coupled Boolean modules
+        bn_up = LEN.BooleanNetwork([LEN.BooleanRule(:M, LEN.bvar(:U))]; inputs = [:U])
+        bn_dn = LEN.BooleanNetwork([LEN.BooleanRule(:Y, LEN.bvar(:M))]; inputs = [:M])
+        p_up = CE.to_petri_net(bn_up; tau = Rational{BigInt}[1 // 1])
+        p_dn = CE.to_petri_net(bn_dn; tau = Rational{BigInt}[2 // 1])
+        p_chain = CE.compose(p_up, p_dn)
+        @test p_chain isa CE.OpenPetriCospan{Rational{BigInt}}
+        @test CE.dom(p_chain) == CE.EcologyInterface([:U_off, :U_on])
+        @test CE.codom(p_chain) == CE.EcologyInterface([:Y_off, :Y_on])
+        @test CE.nparts(CE.apex(p_chain), :S) == 6 # U, M, Y each (off, on)
+
+        # 3. Sign-functor naturality across BooleCube, HillCube, non-unate XOR & sign violation
+        for bn in (
+                dry,
+                LEN.camargue_marsh_network(),
+                LEN.protist_disassembly_network(),
+                LEN.not_oscillator_network(),
+            )
+            bc = LEN.boole_cube(bn)
+            hc = LEN.hill_cube(bn; n = 3.0, k = 0.5, normalized = true)
+            nat_bc = CE.check_sign_functor_naturality(bn, bc)
+            nat_hc = CE.check_sign_functor_naturality(bn, hc)
+            @test nat_bc.all_pass
+            @test nat_bc.n_failed_edges == 0
+            @test nat_bc.n_unate_edges > 0
+            @test nat_hc.all_pass
+            @test nat_hc.n_failed_edges == 0
+        end
+
+        # Non-unate XOR network: indeterminate edges cleanly tracked
+        bn_xor = LEN.BooleanNetwork(
+            [
+                LEN.BooleanRule(:X1, LEN.bvar(:X1)),
+                LEN.BooleanRule(:X2, LEN.bvar(:X2)),
+                LEN.BooleanRule(:Y, LEN.bvar(:X1) ⊻ LEN.bvar(:X2)),
+            ]
+        )
+        nat_xor = CE.check_sign_functor_naturality(bn_xor, LEN.boole_cube(bn_xor))
+        @test nat_xor.all_pass
+        @test nat_xor.n_indeterminate_edges == 2
+
+        # Mismatched realization with flipped regulatory polarity must fail sign naturality
+        bn_pos = LEN.BooleanNetwork(
+            [LEN.BooleanRule(:A, LEN.bvar(:A)), LEN.BooleanRule(:B, LEN.bvar(:A))]
+        )
+        bn_neg = LEN.BooleanNetwork(
+            [LEN.BooleanRule(:A, LEN.bvar(:A)), LEN.BooleanRule(:B, !LEN.bvar(:A))]
+        )
+        nat_bad = CE.check_sign_functor_naturality(bn_pos, LEN.boole_cube(bn_neg))
+        @test !nat_bad.all_pass
+        @test nat_bad.n_failed_edges == 1
+        @test nat_bad.max_defect > 0.5
+
+        # 4. LotkaVolterraRealization -> OpenStockFlowCospan (absorbing vs open immigration)
+        srn_pp = LEN.SignedRankedNetwork(
+            [:prey, :pred],
+            [0 1; -1 0] # [src, dst]: prey -> pred (+), pred -> prey (-)
+        )
+        lv_closed = LEN.lotka_volterra_realization(
+            srn_pp;
+            r = [1.0, -0.4],
+            A = [-0.2 -0.8; 0.5 -0.1], # [target, source]
+            immigration = [0.0, 0.0]
+        )
+        sf_closed = CE.to_stockflow_net(lv_closed; name = :pp_closed)
+        @test sf_closed isa CE.OpenStockFlowCospan
+        @test CE.is_mass_conserving(sf_closed)
+        @test isempty(CE.dom(sf_closed)) # absorbing zero boundary -> closed dom
+        @test CE.codom(sf_closed) == CE.EcologyInterface([:prey, :pred])
+        @test sf_closed.raw === lv_closed
+        @test CE.open_stock_flow_cospan(lv_closed) isa CE.OpenStockFlowCospan
+
+        lv_open = LEN.lotka_volterra_realization(
+            srn_pp;
+            r = [1.0, -0.4],
+            A = [-0.2 -0.8; 0.5 -0.1],
+            immigration = [0.3, 0.05]
+        )
+        sf_open = CE.to_stockflow_net(lv_open; name = :pp_open)
+        @test sf_open isa CE.OpenStockFlowCospan
+        @test CE.is_mass_conserving(sf_open)
+        @test CE.dom(sf_open) == CE.EcologyInterface([:environment])
+        @test CE.codom(sf_open) == CE.EcologyInterface([:prey, :pred])
+        @test CE.is_mass_conserving(CE.otimes(sf_closed, sf_open))
+
+        # 5. Direct BooleanNetwork -> boolean-petri-correspondence/1 Lean round-trip
+        txt_dry = CE.export_boolean_petri_certificate(
+            dry, Rational{BigInt}[1 // 3, 1 // 2, 2 // 3];
+            tau = Rational{BigInt}[1 // 1, 2 // 1, 3 // 2],
+            inputs = (P = false, R = true, A = false)
+        )
+        parsed_dry = JSON.parse(txt_dry)
+        @test parsed_dry["schema"] == CE.BOOLEAN_PETRI_CERTIFICATE_SCHEMA
+        @test parsed_dry["n_vars"] == 3
+        @test parsed_dry["fixed_points"] == [0, 7] # bistable bare (0,0,0) and vegetated (1,1,1)
+        @test parsed_dry["petri_rhs"] == parsed_dry["boolecube_rhs"]
+        if has_lean_bin
+            p = tempname() * ".json"
+            write(p, txt_dry)
+            try
+                @test success(Cmd([lean_bin, p]))
+            finally
+                rm(p; force = true)
+            end
+        end
     end
 end
