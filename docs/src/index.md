@@ -13,7 +13,7 @@ packages activates zero-overwrite weak-dependency extensions unifying them under
 
 1. **Structured & Decorated Cospans** (`OpenResistorCospan`, `OpenReserveCospan`,
    `OpenStockFlowCospan`, `OpenWatershedCospan`, `OpenFireCospan`, `OpenBipartiteCospan`,
-   `OpenTransferCospan`, `OpenPetriCospan`).
+   `OpenTransferCospan`, `OpenPetriCospan`, `OpenKnowledgeGraphCospan`).
 2. **Lawvere ``[0, \infty]``-Enriched Categories** (`LawvereCategory`, `tropical_closure`,
    Leinster `change_of_base`, and `enriched_magnitude`).
 3. **Polymatroids, Presheaves, Coalgebras, Retention Monoids, Optics & Pipelines**
@@ -36,6 +36,13 @@ packages activates zero-overwrite weak-dependency extensions unifying them under
    (Gaucherel & Pommereau 2019; Baez & Pollard 2017; Wittmann et al. 2009) via
    zero-overwrite weak-dependency extension #22 (`LogicalEcologicalNetworks.jl`) without
    any external `AlgebraicPetri` dependency.
-6. **Exact Rational Lean 4 Certificates** (`proofs/` + `lake exe check_certificate` covering
-   11 schemas and 22 fixtures across 22 simultaneous weak-dependency extensions, with
+6. **Typed Ecological Knowledge Graph Cospans (Wave 11D)**
+   (`OpenKnowledgeGraphCospan`, `open_knowledge_graph_cospan`, `to_ecological_graph`,
+   `to_open_ecological_graph`), lifting `EcologicalKnowledgeGraphs.EcoKnowledgeGraph`
+   (preserving entity labels, entity kinds, directed relation types, and attached
+   `ModelProvenance` `EvidenceLedger` / `CommitmentLedger` metadata) and signed
+   `EcologicalKnowledgeGraphs.BBNetModel` networks into composable Catlab
+   `EcologicalGraph` ACSets via zero-overwrite weak-dependency extension #23.
+7. **Exact Rational Lean 4 Certificates** (`proofs/` + `lake exe check_certificate` covering
+   11 schemas and 22 fixtures across 23 simultaneous weak-dependency extensions, with
    16/16 ShadowBench SA-PASS claims).

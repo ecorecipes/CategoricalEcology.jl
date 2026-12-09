@@ -4,7 +4,7 @@ message: >-
   the metadata below.
 title: "CategoricalEcology.jl: unified applied-category-theory companion package and Lean 4.30 formal verification suite for ecological modelling"
 type: software
-version: 0.1.5
+version: 0.1.6
 license: MIT
 repository-code: "https://github.com/ecorecipes/CategoricalEcology.jl"
 url: "https://ecorecipes.github.io/CategoricalEcology.jl/"
@@ -20,8 +20,9 @@ abstract: >-
   [0, Inf]-enriched categories, polymatroids, spatial and conception presheaves,
   conceptual slippage diagnostics and global-section unanimity checks for
   essentially contested ecological concepts (Newman & Peres-Neto, 2026), belief
-  coalgebras, retention monoids, optics, 22 zero-overwrite weak-dependency
-  extensions, and a Lean 4.30 formal proof and exact rational JSON certificate
+  coalgebras, retention monoids, optics, 23 zero-overwrite weak-dependency
+  extensions (including ecological knowledge graphs and signed bbnet cospans),
+  and a Lean 4.30 formal proof and exact rational JSON certificate
   verification suite.
 keywords:
   - applied category theory

@@ -4,6 +4,7 @@ using CategoricalEcology
 @testset "CategoricalEcology.jl" begin
     include("test_cospans.jl")
     include("test_petri.jl")
+    include("test_knowledge_graph.jl")
     include("test_lawvere.jl")
     include("test_functors.jl")
     include("test_conception_presheaf.jl")

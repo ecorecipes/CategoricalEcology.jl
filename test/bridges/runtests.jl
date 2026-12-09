@@ -26,12 +26,13 @@ import EcologicalCausalInference as ECI
 import AssistedAdaptationDesign as AAD
 import EcologicalSensitivity as ES
 import LogicalEcologicalNetworks as LEN
+import EcologicalKnowledgeGraphs as EKG
 
-@testset "CategoricalEcology.jl: Live 22-Extension Cross-Ecosystem Bridges" begin
-    @testset "0. Simultaneous 22-extension load & zero export clashes" begin
+@testset "CategoricalEcology.jl: Live 23-Extension Cross-Ecosystem Bridges" begin
+    @testset "0. Simultaneous 23-extension load & zero export clashes" begin
         all_weakdeps = (
             LC, LD, CP, EN, BM, EDM, AM, CDA, EM, EE, BNL, SEG, WE, PVA, BEN,
-            EPS, MP, EMA, ECI, AAD, ES, LEN,
+            EPS, MP, EMA, ECI, AAD, ES, LEN, EKG,
         )
         expected_exts = (
             :CategoricalEcologyAdaptiveManagementExt,
@@ -46,6 +47,7 @@ import LogicalEcologicalNetworks as LEN
             :CategoricalEcologyEcosystemEnergeticsExt,
             :CategoricalEcologyEffectiveSizeExt,
             :CategoricalEcologyElicitationExt,
+            :CategoricalEcologyKnowledgeGraphsExt,
             :CategoricalEcologyLandscapeConnectivityExt,
             :CategoricalEcologyLandscapeDisturbanceExt,
             :CategoricalEcologyLogicalNetworksExt,
@@ -57,8 +59,8 @@ import LogicalEcologicalNetworks as LEN
             :CategoricalEcologySocioEcologicalGamesExt,
             :CategoricalEcologyWildlifeEpidemiologyExt,
         )
-        @test length(all_weakdeps) == 22
-        @test length(expected_exts) == 22
+        @test length(all_weakdeps) == 23
+        @test length(expected_exts) == 23
         for ext_name in expected_exts
             @test Base.get_extension(CE, ext_name) !== nothing
         end
@@ -1139,5 +1141,137 @@ import LogicalEcologicalNetworks as LEN
                 rm(p; force = true)
             end
         end
+    end
+
+    @testset "18. Wave 11 EcologicalKnowledgeGraphs: EcoKnowledgeGraph & BBNetModel -> EcologicalGraph ACSet, OpenKnowledgeGraphCospan, Provenance & Lawvere" begin
+        # 1. Marine food web KG: relation-filtered ACSet & OpenKnowledgeGraphCospan
+        mw = EKG.marine_food_web_kg()
+        g_feeds = CE.to_ecological_graph(mw; relations = :feeds_on, include_isolated = false)
+        @test g_feeds isa CE.EcologicalGraph
+        @test CE.nparts(g_feeds, :Node) == 14 # 14 species in feeding web
+        @test CE.nparts(g_feeds, :Edge) == 18 # 18 directed :feeds_on links
+        @test all(
+            CE.subpart(g_feeds, e, :ename) === :feeds_on for e in CE.parts(g_feeds, :Edge)
+        )
+
+        # Multi-relation subset (:feeds_on + symmetric :competes_with)
+        g_inter = CE.to_ecological_graph(
+            mw; relations = [:feeds_on, :competes_with], include_isolated = false
+        )
+        @test CE.nparts(g_inter, :Node) == 14
+        @test CE.nparts(g_inter, :Edge) == 22 # 18 feeds_on + 4 directed competes_with
+        rels_present = Set(
+            CE.subpart(g_inter, e, :ename) for e in CE.parts(g_inter, :Edge)
+        )
+        @test rels_present == Set([:feeds_on, :competes_with])
+
+        # OpenKnowledgeGraphCospan preserves entity labels, kinds, relation types, ports & provenance
+        c_mw = CE.to_open_ecological_graph(mw; relations = :feeds_on, include_isolated = false)
+        @test c_mw isa CE.OpenKnowledgeGraphCospan
+        @test c_mw isa CE.AbstractOpenEcologicalSystem
+        @test CE.apex(c_mw) isa CE.EcologicalGraph
+        @test c_mw.node_labels[:orca] == "Killer Whale"
+        @test c_mw.node_labels[:kelp] == "Oarweed Kelp"
+        @test c_mw.node_kinds[:orca] === :Species
+        @test c_mw.edge_relations == fill(:feeds_on, 18)
+        @test CE.dom(c_mw) == CE.EcologyInterface([:orca, :common_starfish])
+        @test Set(CE.codom(c_mw).ports) == Set([:kelp, :phytoplankton, :coralline_algae])
+        @test c_mw.evidence_ledger === mw.evidence_ledger
+        @test c_mw.commitment_ledger === mw.commitment_ledger
+        @test c_mw.raw === mw
+
+        # Alias open_knowledge_graph_cospan matches to_open_ecological_graph
+        c_mw_alias = CE.open_knowledge_graph_cospan(
+            mw; relations = :feeds_on, include_isolated = false
+        )
+        @test CE.nparts(CE.apex(c_mw_alias), :Node) == CE.nparts(CE.apex(c_mw), :Node)
+        @test CE.nparts(CE.apex(c_mw_alias), :Edge) == CE.nparts(CE.apex(c_mw), :Edge)
+        @test c_mw_alias.evidence_ledger === mw.evidence_ledger
+
+        # Direct ProvenanceGradeLattice lift from EcoKnowledgeGraph
+        lat_mw = CE.ProvenanceGradeLattice(mw)
+        @test lat_mw isa CE.ProvenanceGradeLattice
+        @test lat_mw.composite_grade === CE.meet_evidence_grade(mw.evidence_ledger)
+        @test length(lat_mw) == length(mw.evidence_ledger.parameters)
+
+        # 2. Ash dieback KG + open composition of two ecological KG subgraphs with provenance merging
+        ash = EKG.ash_dieback_kg()
+        c_pathogen = CE.to_open_ecological_graph(
+            ash;
+            relations = [:affects, :secondary_pathogen],
+            include_isolated = false,
+            left = [:hymenoscyphus_fraxineus],
+            right = [:fraxinus_excelsior],
+            name = :ash_pathogen_sub,
+        )
+        c_depend = CE.to_open_ecological_graph(
+            ash;
+            relations = [:depends_on],
+            include_isolated = false,
+            left = [:fraxinus_excelsior],
+            right = [:lecanora_sublivescens],
+            name = :ash_depend_sub,
+        )
+        c_ash_comp = CE.compose(c_pathogen, c_depend)
+        @test c_ash_comp isa CE.OpenKnowledgeGraphCospan
+        @test CE.dom(c_ash_comp) == CE.EcologyInterface([:hymenoscyphus_fraxineus])
+        @test CE.codom(c_ash_comp) == CE.EcologyInterface([:lecanora_sublivescens])
+        @test Set(c_ash_comp.edge_relations) == Set([:affects, :secondary_pathogen, :depends_on])
+        @test c_ash_comp.node_labels[:fraxinus_excelsior] == "Common Ash"
+        @test c_ash_comp.node_labels[:lecanora_sublivescens] == "Ash Lichen"
+        # Same underlying KG ledgers deduplicate cleanly
+        @test c_ash_comp.evidence_ledger === ash.evidence_ledger
+        @test c_ash_comp.commitment_ledger === ash.commitment_ledger
+
+        # Parallel monoidal composition across two distinct KGs retains BOTH ledgers
+        c_both = CE.otimes(c_mw, c_ash_comp)
+        @test c_both.evidence_ledger isa Tuple
+        @test length(c_both.evidence_ledger) == 2
+        @test c_both.evidence_ledger[1] === mw.evidence_ledger
+        @test c_both.evidence_ledger[2] === ash.evidence_ledger
+        @test c_both.commitment_ledger isa Tuple
+        @test length(c_both.commitment_ledger) == 2
+
+        # 3. Signed BBNetModel -> EcologicalGraph ACSet & OpenKnowledgeGraphCospan
+        rs = EKG.rocky_shore_bbnet()
+        g_rs = CE.to_ecological_graph(rs)
+        @test g_rs isa CE.EcologicalGraph
+        @test CE.nparts(g_rs, :Node) == 9
+        @test CE.nparts(g_rs, :Edge) == 19
+        rs_weights = Float64[CE.subpart(g_rs, e, :weight) for e in CE.parts(g_rs, :Edge)]
+        @test all(w -> -4.0 <= w <= 4.0 && w < 0.0, rs_weights)
+        @test all(
+            CE.subpart(g_rs, e, :ename) === :suppresses for e in CE.parts(g_rs, :Edge)
+        )
+
+        mpa = EKG.mpa_bbnet()
+        c_mpa = CE.to_open_ecological_graph(mpa)
+        @test c_mpa isa CE.OpenKnowledgeGraphCospan
+        @test CE.nparts(CE.apex(c_mpa), :Node) == 11
+        @test CE.nparts(CE.apex(c_mpa), :Edge) == 28
+        @test Set(c_mpa.edge_relations) == Set([:facilitates, :suppresses])
+        @test c_mpa.node_labels[:lobster_fishery] == "Lobster fishery"
+        @test c_mpa.node_kinds[:revenue] === :Outcome
+        @test :revenue in CE.codom(c_mpa).ports
+        @test c_mpa.raw === mpa
+
+        # 4. Lawvere category lift for both EcoKnowledgeGraph & BBNetModel
+        L_mw = CE.as_lawvere_category(mw; relations = :feeds_on, include_isolated = false)
+        @test CE.check_lawvere_axioms(L_mw).all_pass
+        @test !L_mw.symmetric
+        i_orca = findfirst(==(:orca), L_mw.objects)
+        i_phyto = findfirst(==(:phytoplankton), L_mw.objects)
+        @test isfinite(L_mw.dist[i_orca, i_phyto])
+        @test isinf(L_mw.dist[i_phyto, i_orca])
+
+        L_rs = CE.as_lawvere_category(rs; edge_cost = :unit)
+        @test CE.check_lawvere_axioms(L_rs).all_pass
+        i_dw = findfirst(==(:dogwhelk), L_rs.objects)
+        i_fa = findfirst(==(:fucoid_algae), L_rs.objects)
+        @test L_rs.dist[i_dw, i_fa] ≈ 3.0 # dogwhelk -> grazer -> green_algae -> fucoid_algae (3 hops)
+        @test isinf(L_rs.dist[i_fa, i_dw])
+
+        @test_throws ArgumentError CE.to_ecological_graph(:not_a_kg)
+        @test_throws ArgumentError CE.to_open_ecological_graph(:not_a_kg)
     end
 end

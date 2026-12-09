@@ -80,6 +80,7 @@ Abstract supertype for all Catlab-backed open ecological structured/decorated co
 - [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`)
 - [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`)
 - [`OpenPetriCospan`](@ref) (`LogicalEcologicalNetworks.jl` & native Catlab Petri nets)
+- [`OpenKnowledgeGraphCospan`](@ref) (`EcologicalKnowledgeGraphs.jl` typed knowledge graphs & signed `bbnet` networks)
 
 Every subtype supports the unified Catlab interface:
 `dom`, `codom`, `apex`, `legs`, `feet`, `ports`, `compose` (also via qualified

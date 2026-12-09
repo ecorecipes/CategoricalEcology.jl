@@ -10,13 +10,14 @@ All domain packages (`LandscapeConnectivity.jl`, `LandscapeDisturbance.jl`,
 `WildlifeEpidemiology.jl`, `PopulationViability.jl`, `BipartiteEcologicalNetworks.jl`,
 `EffectivePopulationSize.jl`, `ModelProvenance.jl`, `EcologicalMetaAnalysis.jl`,
 `EcologicalCausalInference.jl`, `AssistedAdaptationDesign.jl`,
-`EcologicalSensitivity.jl`, `LogicalEcologicalNetworks.jl`) stay strictly **Catlab-free,
+`EcologicalSensitivity.jl`, `LogicalEcologicalNetworks.jl`,
+`EcologicalKnowledgeGraphs.jl`) stay strictly **Catlab-free,
 GATlab-free, ACSets-free, and proof-free**. Loading `CategoricalEcology.jl` alongside
-any subset of them (up to all 22 weak-dependency extensions simultaneously) activates
+any subset of them (up to all 23 weak-dependency extensions simultaneously) activates
 zero-overwrite weak-dependency extensions providing one cohesive categorical interface
 across spatial, trophic, mutualistic, phylogenetic, population-genetic, meta-analytic,
-causal, assisted-adaptation, sensitivity, provenance, logical/Petri, monitoring, and
-governance scales:
+causal, assisted-adaptation, sensitivity, provenance, logical/Petri, knowledge-graph,
+monitoring, and governance scales:
 
 - **Structured & Decorated Cospans**: Catlab ACSet schemas `EcologicalGraph`,
   `StockFlowNet`, and native `PetriNet` (zero `AlgebraicPetri` dependency), common supertype
@@ -27,10 +28,13 @@ governance scales:
   `to_stockflow_net` for gLV abundance realizations), `OpenWatershedCospan`,
   `OpenFireCospan`, `OpenBipartiteCospan` (bipartite-preserving gluing,
   `barber_modularity_audit`, and `mutualistic_feasibility_cone`), `OpenTransferCospan`
-  (cross-taxon proxy transfer gluing via `meta_transfer_cospan`), and `OpenPetriCospan`
+  (cross-taxon proxy transfer gluing via `meta_transfer_cospan`), `OpenPetriCospan`
   (`stoichiometry_matrix`, `check_pinvariant`, exact rational `mass_action_ode`,
   `to_petri_net`, `check_boolecube_petri_commutation`, and `check_sign_functor_naturality`
-  realising the exact commuting square `MassAction ∘ F_Petri^minterm = BooleCube`).
+  realising the exact commuting square `MassAction ∘ F_Petri^minterm = BooleCube`), and
+  `OpenKnowledgeGraphCospan` (`open_knowledge_graph_cospan`, `to_ecological_graph`, and
+  `to_open_ecological_graph` lifting typed `EcoKnowledgeGraph`s with `ModelProvenance`
+  metadata and signed `BBNetModel`s into composable `EcologicalGraph` ACSets).
 - **Lawvere `[0, ∞]`-Enriched Categories**: `LawvereCategory` (symmetric and asymmetric),
   `check_lawvere_axioms`, `tropical_compose`, `tropical_closure`, and Leinster's
   `change_of_base` and `enriched_magnitude` via one unified `as_lawvere_category` lifter.

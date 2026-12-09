@@ -9,7 +9,8 @@ CurrentModule = CategoricalEcology
 [`LawvereCategory`](@ref) unifies both symmetric ecological metrics (effective resistance,
 least-cost distance, phylogenetic cophenetic distance, Bray–Curtis / Gower dissimilarities,
 total-variation expert disagreement) and asymmetric directed cost structures (anisotropic
-wildfire MTT travel times, dendritic river passabilities, causal DAG paths) via
+wildfire MTT travel times, dendritic river passabilities, causal DAG paths, and typed
+ecological knowledge graphs / signed `bbnet` networks) via
 [`as_lawvere_category`](@ref), [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref),
 [`tropical_closure`](@ref), Leinster's [`change_of_base`](@ref), and
 [`enriched_magnitude`](@ref).

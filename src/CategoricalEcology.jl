@@ -13,10 +13,12 @@ across scales:
   (`ConservationPlanning.jl`), [`OpenStockFlowCospan`](@ref) (`EcosystemEnergetics.jl`),
   [`OpenWatershedCospan`](@ref) and [`OpenFireCospan`](@ref) (`LandscapeDisturbance.jl`),
   [`OpenBipartiteCospan`](@ref) (`BipartiteEcologicalNetworks.jl`),
-  [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`), and
+  [`OpenTransferCospan`](@ref) (`EcologicalMetaAnalysis.jl`),
   [`OpenPetriCospan`](@ref) (`LogicalEcologicalNetworks.jl` & native Baez–Pollard
-  mass-action Petri nets), all supporting unified `compose` (also via qualified
-  `Catlab.Theories.⋅`), `otimes` (`⊗`), `oapply`, `dom`, `codom`, `apex`, `legs`, and `feet`.
+  mass-action Petri nets), and [`OpenKnowledgeGraphCospan`](@ref)
+  (`EcologicalKnowledgeGraphs.jl` typed knowledge graphs & signed `bbnet` networks), all
+  supporting unified `compose` (also via qualified `Catlab.Theories.⋅`), `otimes` (`⊗`),
+  `oapply`, `dom`, `codom`, `apex`, `legs`, and `feet`.
 - **Lawvere `[0, ∞]`-Enriched Categories** (`src/lawvere.jl`): [`LawvereCategory`](@ref),
   [`check_lawvere_axioms`](@ref), [`tropical_compose`](@ref), [`tropical_closure`](@ref),
   Leinster [`change_of_base`](@ref) and [`enriched_magnitude`](@ref), lifted uniformly via
@@ -60,6 +62,7 @@ import Catlab.WiringDiagrams: oapply, ports
 include("errors.jl")
 include("cospans.jl")
 include("petri.jl")
+include("knowledge_graph.jl")
 include("lawvere.jl")
 include("functors.jl")
 include("conception_presheaf.jl")
@@ -84,6 +87,8 @@ export OpenTransferCospan, meta_transfer_cospan
 export OpenPetriCospan, open_petri_cospan, stoichiometry_matrix, check_pinvariant,
     mass_action_ode, to_petri_net, check_boolecube_petri_commutation,
     check_sign_functor_naturality, to_stockflow_net
+export OpenKnowledgeGraphCospan, open_knowledge_graph_cospan,
+    to_ecological_graph, to_open_ecological_graph
 export compose, otimes, dom, codom, munit, apex, legs, feet, oapply, ⊗
 
 # Lawvere [0, ∞]-enriched categories & Leinster change of base

@@ -10,6 +10,7 @@ ConservationPlanning = "1675c7a8-665c-4165-9964-cabbf8f6a906"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 EcologicalCausalInference = "898c9469-430a-4092-92f5-57bd1636a498"
 EcologicalDistributionModels = "a69108ca-53ef-4d25-a6a1-2a08c7343dec"
+EcologicalKnowledgeGraphs = "35b5beb2-7309-4924-8a38-ba25f0a14f42"
 EcologicalMetaAnalysis = "ba6de361-9197-4f23-aa1a-80f150024ada"
 EcologicalMonitoring = "1696a08e-021a-45e1-98bc-6d19b02d7a40"
 EcologicalSensitivity = "5a4f976e-9ebf-4a54-8d06-59426111ea26"
@@ -39,6 +40,7 @@ CategoricalEcology = {path = "../.."}
 ConservationPlanning = {rev = "main", url = "https://github.com/ecorecipes/ConservationPlanning.jl"}
 EcologicalCausalInference = {rev = "main", url = "https://github.com/ecorecipes/EcologicalCausalInference.jl"}
 EcologicalDistributionModels = {rev = "main", url = "https://github.com/ecorecipes/EcologicalDistributionModels.jl"}
+EcologicalKnowledgeGraphs = {rev = "main", url = "https://github.com/ecorecipes/EcologicalKnowledgeGraphs.jl"}
 EcologicalMetaAnalysis = {rev = "main", url = "https://github.com/ecorecipes/EcologicalMetaAnalysis.jl"}
 EcologicalMonitoring = {rev = "main", url = "https://github.com/ecorecipes/EcologicalMonitoring.jl"}
 EcologicalSensitivity = {rev = "main", url = "https://github.com/ecorecipes/EcologicalSensitivity.jl"}

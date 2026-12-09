@@ -196,7 +196,8 @@ Unified functor lifting a domain object into a [`LawvereCategory`](@ref):
 - `EffectivePopulationSize.StructuredPopulationSpec` (directed migration-cost Lawvere category)
 - `EcologicalMetaAnalysis.MetaAnalysisResult` / [`MetaPoolingFunctor`](@ref) (study effect-size metric with pooled barycentre)
 - `EcologicalCausalInference.CausalDAG` / `ADMG` / [`MarkovInterventionDiagram`](@ref) (directed causal path lengths)
-- [`OpenResistorCospan`](@ref) / [`OpenFireCospan`](@ref) / [`OpenTransferCospan`](@ref)
+- `EcologicalKnowledgeGraphs.EcoKnowledgeGraph` / `BBNetModel` (directed shortest-path hop/cost category)
+- [`OpenResistorCospan`](@ref) / [`OpenFireCospan`](@ref) / [`OpenTransferCospan`](@ref) / [`OpenKnowledgeGraphCospan`](@ref)
 """
 function as_lawvere_category(c::OpenResistorCospan; name::Symbol = c.name)
     return LawvereCategory(c.node_names, effective_resistance_matrix(c); name = name)
@@ -226,6 +227,44 @@ function as_lawvere_category(c::OpenTransferCospan; name::Symbol = c.name)
     return tropical_closure(LawvereCategory(c.node_names, D; name = name))
 end
 
+function as_lawvere_category(
+        c::OpenKnowledgeGraphCospan;
+        name::Symbol = c.name,
+        edge_cost::Symbol = :unit
+    )
+    edge_cost in (:unit, :weight, :abs_weight) || throw(
+        ArgumentError("edge_cost must be :unit, :weight, or :abs_weight, got :$edge_cost")
+    )
+    n = length(c.node_names)
+    D = fill(Inf, n, n)
+    for i in 1:n
+        D[i, i] = 0.0
+    end
+    for e in parts(c.graph, :Edge)
+        u = subpart(c.graph, e, :src)
+        v = subpart(c.graph, e, :tgt)
+        w_entry = subpart(c.graph, e, :weight)
+        w_entry isa Real || continue
+        w_raw = Float64(w_entry)
+        w = if edge_cost === :unit
+            1.0
+        elseif edge_cost === :abs_weight
+            abs(w_raw)
+        else
+            w_raw >= 0.0 || throw(
+                ArgumentError(
+                    "edge_cost = :weight requires non-negative edge weights, got $w_raw"
+                )
+            )
+            w_raw
+        end
+        if w < D[u, v]
+            D[u, v] = w
+        end
+    end
+    return tropical_closure(LawvereCategory(c.node_names, D; name = name))
+end
+
 function as_lawvere_category(x; kwargs...)
     for (ext_name, pred) in
         (
@@ -237,6 +276,7 @@ function as_lawvere_category(x; kwargs...)
             (:CategoricalEcologyEffectiveSizeExt, :_handles_lawvere),
             (:CategoricalEcologyMetaAnalysisExt, :_handles_lawvere),
             (:CategoricalEcologyCausalInferenceExt, :_handles_lawvere),
+            (:CategoricalEcologyKnowledgeGraphsExt, :_handles_lawvere),
         )
         ext = Base.get_extension(CategoricalEcology, ext_name)
         if ext !== nothing && getfield(ext, pred)(x)
