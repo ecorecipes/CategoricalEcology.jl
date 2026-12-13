@@ -109,6 +109,24 @@ using SparseArrays
         sp = otimes(s1, s2)
         @test is_mass_conserving(sp)
         @test length(dom(sp)) == 2
+
+        # CategoricalEcology-001: compose must glue only on ports (pushout), keeping
+        # clashing interior stock names (:N, :P) distinct rather than merging them
+        sa = open_stock_flow_cospan(
+            :modA, [:N, :P, :D],
+            [(:up, :N, :P, 1.0), (:mort, :P, :D, 0.5)];
+            left = [:N], right = [:D]
+        )
+        sb = open_stock_flow_cospan(
+            :modB, [:D_in, :N, :P],
+            [(:inflow, :D_in, :N, 0.8), (:grow, :N, :P, 0.4)];
+            left = [:D_in], right = [:P]
+        )
+        sab = compose(sa, sb)
+        @test length(sab.stock_names) == 5
+        @test is_mass_conserving(sab)
+        @test dom(sab) == EcologyInterface([:N])
+        @test codom(sab) != EcologyInterface([:P]) # B's :P kept distinct from A's :P
     end
 
     @testset "OpenWatershedCospan & OpenFireCospan" begin
@@ -135,6 +153,21 @@ using SparseArrays
         @test !L.symmetric
         @test L.dist[1, 3] ≈ 5.0 # a -> b -> c downwind
         @test L.dist[3, 1] ≈ 12.0 # c -> b -> a upwind
+
+        # CategoricalEcology-001: watershed and fire compose keep clashing interior nodes distinct
+        wa = open_watershed_cospan(:wa, [:head, :mid, :out], [(:head, :mid, 1.0), (:mid, :out, 1.0)]; left = [:head], right = [:out])
+        wb = open_watershed_cospan(:wb, [:in, :mid, :sink], [(:in, :mid, 2.0), (:mid, :sink, 2.0)]; left = [:in], right = [:sink])
+        wab = compose(wa, wb)
+        @test length(wab.node_names) == 5
+        @test length(wab.edges) == 4
+
+        Tf = [0.0 1.0 Inf; Inf 0.0 1.0; Inf Inf 0.0]
+        fa = open_fire_cospan(:fa, [:ig, :mid, :ex], Tf; left = [:ig], right = [:ex])
+        fb = open_fire_cospan(:fb, [:in, :mid, :endp], Tf; left = [:in], right = [:endp])
+        fab = compose(fa, fb)
+        @test length(fab.node_names) == 5
+        Lf = as_lawvere_category(fab)
+        @test Lf.dist[1, 5] ≈ 4.0 # ig -> mid -> ex(=in) -> mid_2 -> endp
     end
 
     @testset "OpenBipartiteCospan composition, Barber modularity audit & feasibility cone" begin

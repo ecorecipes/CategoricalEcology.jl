@@ -808,35 +808,25 @@ function compose(a::OpenStockFlowCospan, b::OpenStockFlowCospan)
             "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"
         )
     )
-    # Pushout gluing on stocks: b.left_ports[k] ↦ a.right_ports[k]
-    smap = Dict{Symbol, Symbol}(
-        b.left_ports[k] => a.right_ports[k]
-            for k in eachindex(b.left_ports)
+    # Pushout gluing via index-based union-find on ports, keeping clashing interior stocks distinct
+    idx_a = Dict(s => i for (i, s) in enumerate(a.stock_names))
+    idx_b = Dict(s => i for (i, s) in enumerate(b.stock_names))
+    pairs = Tuple{Int, Int}[
+        (idx_a[a.right_ports[k]], idx_b[b.left_ports[k]])
+            for k in eachindex(a.right_ports)
+    ]
+    stocks, map_a, map_b = _quotient_partition(
+        a.stock_names, b.stock_names, pairs, Set{Symbol}()
     )
-    stocks = copy(a.stock_names)
-    seen = Set(stocks)
-    for s in b.stock_names
-        rs = get(smap, s, s)
-        if !(rs in seen)
-            push!(stocks, rs)
-            push!(seen, rs)
-        end
-    end
     flows = Tuple{Symbol, Symbol, Symbol, Float64}[]
     for f in parts(a.net, :Flow)
-        u = a.stock_names[subpart(a.net, f, :fsrc)]
-        v = a.stock_names[subpart(a.net, f, :ftgt)]
+        u = stocks[map_a[subpart(a.net, f, :fsrc)]]
+        v = stocks[map_a[subpart(a.net, f, :ftgt)]]
         push!(flows, (subpart(a.net, f, :fname), u, v, subpart(a.net, f, :rate)))
     end
     for f in parts(b.net, :Flow)
-        u = get(
-            smap, b.stock_names[subpart(b.net, f, :fsrc)],
-            b.stock_names[subpart(b.net, f, :fsrc)]
-        )
-        v = get(
-            smap, b.stock_names[subpart(b.net, f, :ftgt)],
-            b.stock_names[subpart(b.net, f, :ftgt)]
-        )
+        u = stocks[map_b[subpart(b.net, f, :fsrc)]]
+        v = stocks[map_b[subpart(b.net, f, :ftgt)]]
         push!(
             flows,
             (
@@ -845,10 +835,11 @@ function compose(a::OpenStockFlowCospan, b::OpenStockFlowCospan)
             )
         )
     end
-    new_right = [get(smap, p, p) for p in b.right_ports]
+    new_left = Symbol[stocks[map_a[idx_a[p]]] for p in a.left_ports]
+    new_right = Symbol[stocks[map_b[idx_b[p]]] for p in b.right_ports]
     return open_stock_flow_cospan(
         Symbol(a.name, :_, b.name), stocks, flows;
-        left = a.left_ports, right = new_right
+        left = new_left, right = new_right
     )
 end
 
@@ -994,27 +985,27 @@ function compose(a::OpenWatershedCospan, b::OpenWatershedCospan)
             "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"
         )
     )
-    smap = Dict{Symbol, Symbol}(
-        b.left_ports[k] => a.right_ports[k]
-            for k in eachindex(b.left_ports)
+    idx_a = Dict(s => i for (i, s) in enumerate(a.node_names))
+    idx_b = Dict(s => i for (i, s) in enumerate(b.node_names))
+    pairs = Tuple{Int, Int}[
+        (idx_a[a.right_ports[k]], idx_b[b.left_ports[k]])
+            for k in eachindex(a.right_ports)
+    ]
+    nodes, map_a, map_b = _quotient_partition(
+        a.node_names, b.node_names, pairs, Set{Symbol}()
     )
-    nodes = copy(a.node_names)
-    seen = Set(nodes)
-    for s in b.node_names
-        rs = get(smap, s, s)
-        if !(rs in seen)
-            push!(nodes, rs)
-            push!(seen, rs)
-        end
-    end
-    edges = copy(a.edges)
+    edges = Tuple{Symbol, Symbol, Float64}[
+        (nodes[map_a[idx_a[u]]], nodes[map_a[idx_a[v]]], w)
+            for (u, v, w) in a.edges
+    ]
     for (u, v, w) in b.edges
-        push!(edges, (get(smap, u, u), get(smap, v, v), w))
+        push!(edges, (nodes[map_b[idx_b[u]]], nodes[map_b[idx_b[v]]], w))
     end
-    new_right = [get(smap, p, p) for p in b.right_ports]
+    new_left = Symbol[nodes[map_a[idx_a[p]]] for p in a.left_ports]
+    new_right = Symbol[nodes[map_b[idx_b[p]]] for p in b.right_ports]
     return open_watershed_cospan(
         Symbol(a.name, :_, b.name), nodes, edges;
-        left = a.left_ports, right = new_right
+        left = new_left, right = new_right
     )
 end
 
@@ -1119,37 +1110,33 @@ function compose(a::OpenFireCospan, b::OpenFireCospan)
             "|codom(a)|=$(length(a.right_ports)) != |dom(b)|=$(length(b.left_ports))"
         )
     )
-    smap = Dict{Symbol, Symbol}(
-        b.left_ports[k] => a.right_ports[k]
-            for k in eachindex(b.left_ports)
+    idx_a = Dict(s => i for (i, s) in enumerate(a.node_names))
+    idx_b = Dict(s => i for (i, s) in enumerate(b.node_names))
+    pairs = Tuple{Int, Int}[
+        (idx_a[a.right_ports[k]], idx_b[b.left_ports[k]])
+            for k in eachindex(a.right_ports)
+    ]
+    nodes, map_a, map_b = _quotient_partition(
+        a.node_names, b.node_names, pairs, Set{Symbol}()
     )
-    nodes = copy(a.node_names)
-    seen = Set(nodes)
-    for s in b.node_names
-        rs = get(smap, s, s)
-        if !(rs in seen)
-            push!(nodes, rs)
-            push!(seen, rs)
-        end
-    end
     n = length(nodes)
-    idx = Dict(s => i for (i, s) in enumerate(nodes))
     T = fill(Inf, n, n)
     for i in 1:n
         T[i, i] = 0.0
     end
-    for (i, u) in enumerate(a.node_names), (j, v) in enumerate(a.node_names)
-        T[idx[u], idx[v]] = min(T[idx[u], idx[v]], a.travel_times[i, j])
+    for i in eachindex(a.node_names), j in eachindex(a.node_names)
+        mi, mj = map_a[i], map_a[j]
+        T[mi, mj] = min(T[mi, mj], a.travel_times[i, j])
     end
-    for (i, u) in enumerate(b.node_names), (j, v) in enumerate(b.node_names)
-        ru = get(smap, u, u)
-        rv = get(smap, v, v)
-        T[idx[ru], idx[rv]] = min(T[idx[ru], idx[rv]], b.travel_times[i, j])
+    for i in eachindex(b.node_names), j in eachindex(b.node_names)
+        mi, mj = map_b[i], map_b[j]
+        T[mi, mj] = min(T[mi, mj], b.travel_times[i, j])
     end
-    new_right = [get(smap, p, p) for p in b.right_ports]
+    new_left = Symbol[nodes[map_a[idx_a[p]]] for p in a.left_ports]
+    new_right = Symbol[nodes[map_b[idx_b[p]]] for p in b.right_ports]
     return open_fire_cospan(
         Symbol(a.name, :_, b.name), nodes, T;
-        left = a.left_ports, right = new_right
+        left = new_left, right = new_right
     )
 end
 
