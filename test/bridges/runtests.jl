@@ -333,16 +333,86 @@ import EcologicalKnowledgeGraphs as EKG
         txt_vcg = CE.export_vcg_certificate(nothing, vcg)
         @test JSON.parse(txt_vcg)["total_welfare"] == "8"
 
-        # WildlifeEpidemiology stock-flow cospan
+        # WildlifeEpidemiology stock-flow cospan (CategoricalEcology-003: lossless translation + trajectory agreement)
         we = WE.MultiHostEnvModel(;
-            beta = [0.3 0.05; 0.05 0.2], gamma = [0.1, 0.15],
+            beta = [0.3 0.05; 0.02 0.2], gamma = [0.1, 0.15],
+            mu = [0.02, 0.015], alpha = [0.05, 0.03],
+            recruitment = [2.0, 1.5],
             species_names = [:deer, :elk],
-            shedding = [0.2, 0.1], env_transmission = [0.05, 0.05],
-            env_decay = 0.1, has_environment = true
+            shedding = [0.2, 0.1], env_transmission = [0.05, 0.04],
+            env_decay = 0.1, has_environment = true,
+            S0 = [90.0, 80.0], I0 = [10.0, 5.0], R0 = [0.0, 0.0], W0 = 1.0
         )
         sf_we = CE.open_stock_flow_cospan(we)
         @test sf_we isa CE.OpenStockFlowCospan
         @test CE.is_mass_conserving(sf_we)
+
+        # Verify every transmission matrix entry, mortality, recruitment, shedding, and env_decay flow is preserved
+        sf_net = CE.apex(sf_we)
+        flow_rates = Dict(
+            CE.subpart(sf_net, f, :fname) => CE.subpart(sf_net, f, :rate)
+            for f in CE.parts(sf_net, :Flow)
+        )
+        @test flow_rates[:infect_deer_from_deer] ≈ 0.3
+        @test flow_rates[:infect_deer_from_elk] ≈ 0.05
+        @test flow_rates[:infect_elk_from_deer] ≈ 0.02
+        @test flow_rates[:infect_elk_from_elk] ≈ 0.2
+        @test flow_rates[:recruit_deer] ≈ 2.0
+        @test flow_rates[:recruit_elk] ≈ 1.5
+        @test flow_rates[:mort_S_deer] ≈ 0.02
+        @test flow_rates[:mort_I_elk] ≈ 0.015
+        @test flow_rates[:disease_mort_deer] ≈ 0.05
+        @test flow_rates[:disease_mort_elk] ≈ 0.03
+        @test flow_rates[:env_infect_deer] ≈ 0.05
+        @test flow_rates[:env_infect_elk] ≈ 0.04
+        @test flow_rates[:shed_deer] ≈ 0.2
+        @test flow_rates[:shed_elk] ≈ 0.1
+        @test flow_rates[:env_decay] ≈ 0.1
+
+        # Reconstruct ODE RHS solely from sf_we's StockFlowNet and compare trajectories against WildlifeEpidemiology
+        sp_names = [:deer, :elk]
+        state_syms = [:S_deer, :S_elk, :I_deer, :I_elk, :R_deer, :R_elk, :W_env]
+        sym_idx = Dict(s => k for (k, s) in enumerate(state_syms))
+        function sf_rhs(u)
+            du = zeros(length(state_syms))
+            for f in CE.parts(sf_net, :Flow)
+                fnm = String(CE.subpart(sf_net, f, :fname))
+                src = sf_we.stock_names[CE.subpart(sf_net, f, :fsrc)]
+                tgt = sf_we.stock_names[CE.subpart(sf_net, f, :ftgt)]
+                r = CE.subpart(sf_net, f, :rate)
+                flux = if startswith(fnm, "infect_")
+                    _, inf_sp = split(fnm, "_from_")
+                    r * u[sym_idx[src]] * u[sym_idx[Symbol(:I_, inf_sp)]]
+                elseif startswith(fnm, "env_infect_")
+                    r * u[sym_idx[src]] * u[sym_idx[:W_env]]
+                elseif startswith(fnm, "recruit_")
+                    r
+                elseif startswith(fnm, "shed_")
+                    sp_s = fnm[6:end]
+                    r * u[sym_idx[Symbol(:I_, sp_s)]]
+                else
+                    r * u[sym_idx[src]]
+                end
+                src !== :External && (du[sym_idx[src]] -= flux)
+                tgt !== :External && (du[sym_idx[tgt]] += flux)
+            end
+            return du
+        end
+        u0 = copy(we.initial_state)
+        @test sf_rhs(u0) ≈ WE.multihost_rhs(we, u0, 0.0) atol = 1.0e-12
+        # Integrate both over t in [0, 5] with RK4 and compare final state
+        u_sf = copy(u0)
+        u_we = copy(u0)
+        dt = 0.01
+        for _ in 1:500
+            k1 = sf_rhs(u_sf); k2 = sf_rhs(u_sf .+ 0.5dt .* k1)
+            k3 = sf_rhs(u_sf .+ 0.5dt .* k2); k4 = sf_rhs(u_sf .+ dt .* k3)
+            u_sf .+= (dt / 6.0) .* (k1 .+ 2k2 .+ 2k3 .+ k4)
+            w1 = WE.multihost_rhs(we, u_we, 0.0); w2 = WE.multihost_rhs(we, u_we .+ 0.5dt .* w1, 0.0)
+            w3 = WE.multihost_rhs(we, u_we .+ 0.5dt .* w2, 0.0); w4 = WE.multihost_rhs(we, u_we .+ dt .* w3, 0.0)
+            u_we .+= (dt / 6.0) .* (w1 .+ 2w2 .+ 2w3 .+ w4)
+        end
+        @test u_sf ≈ u_we rtol = 1.0e-10 atol = 1.0e-10
 
         # PopulationViability stock-flow cospan
         pva = PVA.StochasticPVAModel(
