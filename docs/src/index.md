@@ -7,6 +7,14 @@ CurrentModule = CategoricalEcology
 `CategoricalEcology.jl` is the unified applied-category-theory companion package for Waves
 1–3 of the `ecorecipes` Julia 1.13 ecological modelling ecosystem.
 
+## Getting started
+
+New to compositional ecological modelling? Start with the worked tutorial
+[Gluing habitat patches: modular landscape connectivity with open resistor networks](tutorials/01_gluing_habitat_patches.md),
+which builds two 2D habitat patches, glues them along shared boundary ports, verifies that
+reducing then gluing equals gluing then reducing, and compares management scenarios using a
+reusable patch summary.
+
 Every Wave 1–3 domain package stays strictly **Catlab-free, GATlab-free, ACSets-free, and
 proof-free** (ADR 0009). Loading `CategoricalEcology.jl` alongside any subset of the domain
 packages activates zero-overwrite weak-dependency extensions unifying them under:

@@ -82,6 +82,10 @@ R_direct = effective_resistance_matrix(kron_reduce(comp))
 R_factor = effective_resistance_matrix(kron_reduce(compose(kron_reduce(c1), kron_reduce(c2))))
 ```
 
+## Vignettes
+
+- [Gluing habitat patches: modular landscape connectivity with open resistor networks](vignettes/01_gluing_habitat_patches/01_gluing_habitat_patches.md) — an accessible ecological introduction showing how two habitat patches glue along shared boundary ports, why reducing then gluing equals gluing then reducing, and how that lets ecologists compare landscape management scenarios from reusable pieces.
+
 ## Licence
 
 MIT Licence. See [`LICENSE`](LICENSE).
