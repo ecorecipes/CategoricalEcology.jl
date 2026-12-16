@@ -65,6 +65,7 @@ include("petri.jl")
 include("knowledge_graph.jl")
 include("lawvere.jl")
 include("functors.jl")
+include("stockflow_semantics.jl")
 include("conception_presheaf.jl")
 include("certificates.jl")
 
@@ -78,7 +79,11 @@ export SchEcologicalGraph, EcologicalGraph, SchStockFlow, StockFlowNet,
 export AbstractOpenEcologicalSystem, EcologyInterface
 export OpenResistorCospan, open_resistor_cospan, kron_reduce, effective_resistance_matrix
 export OpenReserveCospan, open_reserve_cospan, pareto_minkowski_sum, pareto_frontier_value
-export OpenStockFlowCospan, open_stock_flow_cospan, is_mass_conserving, leontief_morphism
+export OpenStockFlowCospan, open_stock_flow_cospan, is_mass_conserving, leontief_morphism,
+    oapply_stockflow, StockFlowODE, stockflow_ode_rhs, SpatialStockFlowSystem,
+    spatial_laplacian_cospan, couple_spatial_stockflow, stratify_stockflow
+export OpenEcoEvoCospan, open_eco_evo_cospan, eco_evo_ode_rhs,
+    coevolutionary_asymmetry_index
 export OpenWatershedCospan, open_watershed_cospan
 export OpenFireCospan, open_fire_cospan, closure_operator
 export OpenBipartiteCospan, open_bipartite_cospan, barber_modularity_audit,
